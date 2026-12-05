@@ -8,7 +8,7 @@ import { ExerciseVideo } from '@/components/exercise-video';
 import { CloseIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon } from '@/components/icons';
 import { TimerRing } from '@/components/timer-ring';
 import { Button, Row, T } from '@/components/ui';
-import { EXERCISE_BY_ID, EXERCISES } from '@/data/exercises';
+import { getExercise } from '@/data/exercises';
 import {
   advance,
   back,
@@ -28,7 +28,6 @@ import { useCues } from '@/lib/cues';
 import { useActive, useStore } from '@/store';
 import { Font, Radius, Space, usePalette } from '@/theme';
 
-const UNILATERAL = new Set(EXERCISES.filter((e) => e.unilateral).map((e) => e.id));
 
 function fmt(ms: number) {
   const s = Math.ceil(ms / 1000);
@@ -65,7 +64,10 @@ function Player() {
   const unit = settings.unit;
   const cue = useCues({ sound: settings.sound, haptics: settings.haptics });
 
-  const phases = useMemo(() => buildTimeline(workout, UNILATERAL), [workout]);
+  const phases = useMemo(
+    () => buildTimeline(workout, new Set(workout.blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)).filter((id) => getExercise(id)?.unilateral))),
+    [workout],
+  );
   const total = useMemo(() => timelineDuration(phases), [phases]);
 
   const [state, setState] = useState<TimerState>(() => startTimer(Date.now()));
@@ -121,7 +123,7 @@ function Player() {
   // During rest / get-ready, show the movement that's coming so the user can set up.
   const showIdx = phase.kind === 'work' ? state.index : nextWorkIndex(phases, state.index);
   const showId = showIdx >= 0 ? phases[showIdx].exerciseIds[0] : undefined;
-  const ex = showId ? EXERCISE_BY_ID[showId] : undefined;
+  const ex = showId ? getExercise(showId) : undefined;
   const upNextIdx = showIdx >= 0 ? nextWorkIndex(phases, showIdx + 1) : -1;
   const upNext = upNextIdx >= 0 ? phases[upNextIdx] : undefined;
   const ringColor = phase.kind === 'work' ? p.work : phase.kind === 'rest' ? p.rest : p.accent;
@@ -158,7 +160,7 @@ function Player() {
             <T variant="label">Each round</T>
             {phase.exerciseIds.map((id, i) => (
               <T key={id} variant="heading">
-                {workout.blocks[phase.blockIndex].exercises[i].reps} · {EXERCISE_BY_ID[id].name}
+                {workout.blocks[phase.blockIndex].exercises[i].reps} · {getExercise(id)?.name ?? id}
                 {workout.blocks[phase.blockIndex].exercises[i].load ? ` · ${shortLoad(workout.blocks[phase.blockIndex].exercises[i].load!, unit)}` : ''}
               </T>
             ))}
@@ -195,7 +197,7 @@ function Player() {
 
         {upNext && (
           <T variant="muted" style={{ textAlign: 'center' }}>
-            Next: {EXERCISE_BY_ID[upNext.exerciseIds[0]]?.name}
+            Next: {getExercise(upNext.exerciseIds[0])?.name}
             {upNext.reps ? ` · ${upNext.reps}` : ''}
             {upNext.load ? ` · ${shortLoad(upNext.load, unit)}` : ''}
           </T>

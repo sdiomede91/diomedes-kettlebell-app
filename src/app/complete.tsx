@@ -6,7 +6,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { Meander } from '@/components/meander';
 import { Button, Card, Chip, Row, Screen, T } from '@/components/ui';
 import { creedForDate } from '@/data/creeds';
-import { EXERCISE_BY_ID } from '@/data/exercises';
+import { getExercise } from '@/data/exercises';
 import { DAY_LABEL } from '@/engine/types';
 import { convert, roundWeight } from '@/engine/config';
 import { lastWeight, useActive, useStore, type LogEntry } from '@/store';
@@ -99,7 +99,7 @@ function CompleteInner() {
           <Card key={r.exerciseId}>
             <Row style={{ justifyContent: 'space-between' }}>
               <T variant="heading" style={{ flex: 1 }}>
-                {EXERCISE_BY_ID[r.exerciseId]?.name}
+                {getExercise(r.exerciseId)?.name ?? r.exerciseId}
               </T>
               <TextInput
                 value={e.reps ?? ''}

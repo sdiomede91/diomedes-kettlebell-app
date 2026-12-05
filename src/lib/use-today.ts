@@ -4,36 +4,69 @@ import { resolveConfig, type WorkoutConfig } from '@/engine/config';
 import { todayKey } from '@/engine/date';
 import { generateWorkout } from '@/engine/generate';
 import { resolveDay } from '@/engine/rotation';
-import type { DayType, Workout } from '@/engine/types';
+import { DAY_LABEL, type DayType, type SessionLength, type TrainingDayType, type Workout } from '@/engine/types';
 import { useStore } from '@/store';
 
-export type TodayState = {
+/** Which workout: today's (from the rotation), a 15-minute quick one, or a chosen body part. */
+export type WorkoutKind = 'today' | 'quick' | TrainingDayType;
+
+export const QUICK_MINUTES: SessionLength = 15;
+
+export function isWorkoutKind(v: unknown): v is WorkoutKind {
+  return v === 'today' || v === 'quick' || v === 'upper' || v === 'lower' || v === 'full' || v === 'mobility';
+}
+
+export function kindLabel(kind: WorkoutKind, day: DayType): string {
+  if (kind === 'today') return 'Today';
+  if (kind === 'quick') return `Quick · ${DAY_LABEL[day]}`;
+  return DAY_LABEL[kind];
+}
+
+export type WorkoutState = {
+  kind: WorkoutKind;
   today: string;
+  /** Day type actually trained. */
   day: DayType;
+  /** Day type the rotation schedules today. */
   scheduled: DayType;
   flexed: boolean;
   workout: Workout | null;
-  /** Reps/load per slot — stored choices layered over defaults. */
+  /** Reps/load/swaps per slot — stored choices layered over defaults. */
   config: WorkoutConfig;
+  /** Key for reshuffle(): each kind reshuffles on its own. */
+  shuffleKey: string;
 };
 
-/** Today's resolved day type, generated workout, and its configuration. */
-export function useToday(): TodayState {
+export function useWorkout(kind: WorkoutKind = 'today'): WorkoutState {
   const today = todayKey();
   const settings = useStore((s) => s.settings);
   const flexOverrides = useStore((s) => s.flexOverrides);
-  const shuffle = useStore((s) => s.shuffles[today] ?? 0);
+  const shuffleKey = kind === 'today' ? today : `${today}:${kind}`;
+  const shuffle = useStore((s) => s.shuffles[shuffleKey] ?? 0);
   const sessions = useStore((s) => s.sessions);
   const configs = useStore((s) => s.configs);
+  // Re-resolve when the user adds a movement, so a fresh swap shows at once.
+  const custom = useStore((s) => s.customExercises);
 
-  const { day, scheduled, flexed } = resolveDay(settings.rotation, flexOverrides, today);
+  const r = resolveDay(settings.rotation, flexOverrides, today);
+  const scheduled = r.scheduled;
+  let day: DayType = r.day;
+  let flexed = r.flexed;
+  let minutes = settings.minutes;
+  if (kind === 'quick') {
+    day = r.day === 'rest' ? 'full' : r.day;
+    minutes = QUICK_MINUTES;
+  } else if (kind !== 'today') {
+    day = kind;
+    flexed = kind !== scheduled;
+  }
 
   const workout = useMemo(
     () =>
       day === 'rest'
         ? null
-        : generateWorkout({ dateKey: today, dayType: day, minutes: settings.minutes, maxLevel: settings.maxLevel, shuffle }),
-    [day, today, settings.minutes, settings.maxLevel, shuffle],
+        : generateWorkout({ dateKey: today, dayType: day, minutes, maxLevel: settings.maxLevel, shuffle }),
+    [day, today, minutes, settings.maxLevel, shuffle],
   );
 
   const stored = workout ? configs[workout.id]?.slots : undefined;
@@ -42,8 +75,14 @@ export function useToday(): TodayState {
       workout
         ? resolveConfig(workout, stored, { sessions, unit: settings.unit, bells: settings.bells[settings.unit] })
         : {},
-    [workout, stored, sessions, settings.unit, settings.bells],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [workout, stored, sessions, settings.unit, settings.bells, custom],
   );
 
-  return { today, day, scheduled, flexed, workout, config };
+  return { kind, today, day, scheduled, flexed, workout, config, shuffleKey };
+}
+
+/** Today's resolved day type, generated workout, and its configuration. */
+export function useToday() {
+  return useWorkout('today');
 }

@@ -3,15 +3,21 @@
  * a session starts. Pure functions only — no React, no storage.
  */
 import { BELLS, type WeightUnit } from '@/data/bells';
-import { EXERCISE_BY_ID, type Exercise } from '@/data/exercises';
+import { getExercise, type Exercise } from '@/data/exercises';
 
 import type { BlockExercise, Workout } from './types';
 
 export type Load =
   | { kind: 'bw'; extra?: number; unit: WeightUnit }
-  | { kind: 'bell'; value: number; unit: WeightUnit };
+  /** count 2 = doubles (one bell in each hand); value is per bell. */
+  | { kind: 'bell'; value: number; unit: WeightUnit; count?: 1 | 2 };
 
-export type SlotConfig = { reps: number | null; load: Load };
+export type SlotConfig = {
+  reps: number | null;
+  load: Load;
+  /** Replacement movement, when the user swapped the generated one. */
+  exerciseId?: string;
+};
 export type WorkoutConfig = Record<string, SlotConfig>;
 export type Bodyweight = { value: number; unit: WeightUnit };
 
@@ -36,7 +42,7 @@ export function roundWeight(v: number): number {
 
 export function loadKg(load: Load): number {
   if (load.kind === 'bw') return convert(load.extra ?? 0, load.unit, 'kg');
-  return convert(load.value, load.unit, 'kg');
+  return convert(load.value, load.unit, 'kg') * (load.count ?? 1);
 }
 
 /** "8/side" → 8, "10" → 10, "30s" or undefined → null (time-based). */
@@ -49,6 +55,13 @@ export function parseReps(reps?: string): number | null {
 export function repsLabel(reps: number | null, original?: string): string {
   if (reps === null) return original && /s$/.test(original) ? original : '—';
   return original?.includes('/side') ? `${reps}/side` : String(reps);
+}
+
+/** Reps label for a slot. A swapped-in movement decides for itself whether it's per side. */
+export function slotRepsLabel(c: SlotConfig, be: BlockExercise): string {
+  const swapped = c.exerciseId ? getExercise(c.exerciseId) : undefined;
+  if (!swapped || c.reps === null) return repsLabel(c.reps, be.reps);
+  return swapped.unilateral ? `${c.reps}/side` : String(c.reps);
 }
 
 /** Percent of bodyweight moved, for bodyweight movements. */
@@ -64,7 +77,8 @@ export function formatLoad(load: Load, unit: WeightUnit, bw?: Bodyweight): { mai
   if (load.kind === 'bell') {
     const v = roundWeight(convert(load.value, load.unit, unit));
     const o = roundWeight(convert(load.value, load.unit, other));
-    return { main: `${v} ${unit}`, sub: `≈ ${o} ${other}` };
+    const x = load.count === 2 ? '2 × ' : '';
+    return { main: `${x}${v} ${unit}`, sub: `≈ ${x}${o} ${other}` };
   }
   const pct = bodyweightPercent(load, bw);
   const extra = load.extra ? roundWeight(convert(load.extra, load.unit, unit)) : 0;
@@ -74,7 +88,7 @@ export function formatLoad(load: Load, unit: WeightUnit, bw?: Bodyweight): { mai
 
 /** Compact one-line label, e.g. for the session player: "16 kg", "BW", "BW + 8 kg". */
 export function shortLoad(load: Load, unit: WeightUnit): string {
-  if (load.kind === 'bell') return `${roundWeight(convert(load.value, load.unit, unit))} ${unit}`;
+  if (load.kind === 'bell') return `${load.count === 2 ? '2×' : ''}${roundWeight(convert(load.value, load.unit, unit))} ${unit}`;
   return load.extra ? `BW + ${roundWeight(convert(load.extra, load.unit, unit))} ${unit}` : 'BW';
 }
 
@@ -110,8 +124,13 @@ export function resolveConfig(
   for (const b of workout.blocks) {
     for (const be of b.exercises) {
       const key = slotKey(b.id, be.exerciseId);
-      const ex = EXERCISE_BY_ID[be.exerciseId];
-      out[key] = stored?.[key] ?? defaultSlot(ex, be, ctx);
+      const saved = stored?.[key];
+      if (saved) {
+        out[key] = saved;
+        continue;
+      }
+      const ex = getExercise(be.exerciseId);
+      if (ex) out[key] = defaultSlot(ex, be, ctx);
     }
   }
   return out;
@@ -123,13 +142,32 @@ export function applyConfig(workout: Workout, config: WorkoutConfig): Workout {
     ...workout,
     blocks: workout.blocks.map((b) => ({
       ...b,
-      // Warm-up and cool-down aren't configured: their movements are light and timed.
       exercises: b.exercises.map((be) => {
-        if (b.format === 'WARMUP' || b.format === 'COOLDOWN') return be;
         const c = config[slotKey(b.id, be.exerciseId)];
         if (!c) return be;
-        return { ...be, reps: c.reps === null ? be.reps : repsLabel(c.reps, be.reps), load: c.load };
+        const exerciseId = c.exerciseId ?? be.exerciseId;
+        // Warm-up and cool-down are light and timed: only a swap applies there.
+        if (b.format === 'WARMUP' || b.format === 'COOLDOWN') return { ...be, exerciseId };
+        const label = slotRepsLabel(c, be);
+        return { ...be, exerciseId, reps: label === '—' ? be.reps : label, load: c.load };
       }),
     })),
   };
+}
+
+/**
+ * Swap a slot to another movement. Reps carry over; the load resets to the new
+ * movement's default (bodyweight for bodyweight movements, else your usual bell).
+ * Swapping back to the original clears the swap.
+ */
+export function swapSlot(
+  slot: SlotConfig,
+  original: BlockExercise,
+  next: Exercise,
+  ctx: Parameters<typeof defaultSlot>[2],
+): SlotConfig {
+  const fresh = defaultSlot(next, original, ctx);
+  const out: SlotConfig = { ...fresh, reps: slot.reps };
+  if (next.id !== original.exerciseId) out.exerciseId = next.id;
+  return out;
 }

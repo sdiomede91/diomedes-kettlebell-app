@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Switch } from 'react-native';
 
 import { Meander } from '@/components/meander';
-import { Button, Card, Chip, Divider, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Chip, Divider, PageHeader, Row, Screen, T } from '@/components/ui';
 import type { Level } from '@/data/exercises';
 import { exportBackup, importBackup } from '@/lib/backup';
 import { syncReminder } from '@/lib/reminder';
@@ -59,9 +59,7 @@ export default function Settings() {
 
   return (
     <Screen>
-      <T variant="display" style={{ fontSize: 28 }}>
-        Settings
-      </T>
+      <PageHeader title="Settings" />
 
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>

@@ -6,7 +6,7 @@ export type DayType = 'upper' | 'lower' | 'full' | 'mobility' | 'rest';
 export type TrainingDayType = Exclude<DayType, 'rest'>;
 /** Index 0 = Sunday … 6 = Saturday (matches Date#getDay). */
 export type Rotation = [DayType, DayType, DayType, DayType, DayType, DayType, DayType];
-export type SessionLength = 20 | 30 | 45;
+export type SessionLength = 15 | 20 | 30 | 45;
 
 export type BlockFormat = 'WARMUP' | 'EMOM' | 'INTERVAL' | 'AMRAP' | 'COOLDOWN';
 
@@ -36,7 +36,7 @@ export type Workout = {
   dateKey: string;
   dayType: TrainingDayType;
   title: string;
-  /** Greek-themed name, e.g. "Argos Ladder". */
+  /** Greek or Latin name, e.g. "Aretē" or "Amor Fati". */
   name: string;
   blocks: Block[];
   totalSec: number;

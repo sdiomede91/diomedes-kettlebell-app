@@ -6,17 +6,17 @@ import type { Exercise } from '@/data/exercises';
 import { bodyweightPercent, convert, roundWeight, type Bodyweight, type Load } from '@/engine/config';
 import { Space, usePalette } from '@/theme';
 
-import { SelectSheet, UnitToggle, type SelectSection } from './sheet';
-import { T } from './ui';
+import { Segmented, SelectSheet, UnitToggle, type SelectSection } from './sheet';
+import { Row, T } from './ui';
 
 function same(a: Load, b: Load) {
   if (a.kind !== b.kind) return false;
   if (a.kind === 'bw' && b.kind === 'bw') return Math.abs(convert(a.extra ?? 0, a.unit, 'kg') - convert(b.extra ?? 0, b.unit, 'kg')) < 0.3;
-  if (a.kind === 'bell' && b.kind === 'bell') return Math.abs(convert(a.value, a.unit, 'kg') - convert(b.value, b.unit, 'kg')) < 0.3;
+  if (a.kind === 'bell' && b.kind === 'bell') return (a.count ?? 1) === (b.count ?? 1) && Math.abs(convert(a.value, a.unit, 'kg') - convert(b.value, b.unit, 'kg')) < 0.3;
   return false;
 }
 
-/** Load picker: KG/LB toggle, your bells first, all sizes, bodyweight (with % when known). */
+/** Load picker: KG/LB and Single/Doubles toggles, your bells first, all sizes, bodyweight (with % when known), or any weight typed in. */
 export function LoadSheet({
   visible,
   onClose,
@@ -54,10 +54,12 @@ export function LoadSheet({
       return { value: l, label: `BW + ${x} ${unit}`, detail: pct(l) };
     }),
   ];
+  const count: 1 | 2 = value.kind === 'bell' && value.count === 2 ? 2 : 1;
+  const x = count === 2 ? '2 × ' : '';
   const bell = (v: number) => {
-    const l: Load = { kind: 'bell', value: v, unit };
+    const l: Load = count === 2 ? { kind: 'bell', value: v, unit, count } : { kind: 'bell', value: v, unit };
     const other: WeightUnit = unit === 'kg' ? 'lb' : 'kg';
-    return { value: l, label: `${v} ${unit}`, detail: `≈ ${roundWeight(convert(v, unit, other))} ${other}`, starred: owned.includes(v) };
+    return { value: l, label: `${x}${v} ${unit}`, detail: `≈ ${x}${roundWeight(convert(v, unit, other))} ${other}`, starred: owned.includes(v) };
   };
 
   const sections: SelectSection<Load>[] = exercise.bodyweight
@@ -76,7 +78,22 @@ export function LoadSheet({
       subtitle={`${exercise.name} · ${context}`}
       header={
         <View style={{ alignItems: 'center', gap: Space.sm }}>
-          <UnitToggle unit={unit} onChange={onUnit} />
+          <Row gap={Space.sm} style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+            <UnitToggle unit={unit} onChange={onUnit} />
+            <Segmented
+              value={count === 2 ? 'doubles' : 'single'}
+              options={[
+                { value: 'single', label: 'Single' },
+                { value: 'doubles', label: 'Doubles' },
+              ]}
+              onChange={(v) => {
+                const c = v === 'doubles' ? 2 : 1;
+                // Keep the same bell size; a bodyweight load moves to your usual bell.
+                const base = value.kind === 'bell' ? value : { kind: 'bell' as const, value: owned[1] ?? owned[0] ?? BELLS[unit][4], unit };
+                onChange(c === 2 ? { ...base, count: 2 } : { kind: 'bell', value: base.value, unit: base.unit });
+              }}
+            />
+          </Row>
           {exercise.bodyweight && !bodyweight ? (
             <Pressable
               onPress={() => {
@@ -93,6 +110,12 @@ export function LoadSheet({
       sections={sections}
       isSelected={(l) => same(l, value)}
       onSelect={onChange}
+      custom={{
+        label: 'Other',
+        suffix: count === 2 ? `${unit} each` : unit,
+        decimals: true,
+        onSubmit: (v) => onChange(count === 2 ? { kind: 'bell', value: v, unit, count } : { kind: 'bell', value: v, unit }),
+      }}
     />
   );
 }

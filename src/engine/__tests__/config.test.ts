@@ -1,6 +1,10 @@
-import { EXERCISE_BY_ID } from '@/data/exercises';
+import { EXERCISE_BY_ID, getExercise, makeCustomExercise, registerCustomExercises } from '@/data/exercises';
+import { WORKOUT_NAMES } from '@/data/names';
 import {
   applyConfig,
+  shortLoad,
+  slotRepsLabel,
+  swapSlot,
   bodyweightPercent,
   convert,
   defaultSlot,
@@ -20,7 +24,8 @@ describe('workout names', () => {
   it('are deterministic and change on reshuffle', () => {
     const base = { dateKey: MON, dayType: 'upper' as const, minutes: 30 as const, maxLevel: 'intermediate' as const };
     const a = generateWorkout(base);
-    expect(a.name).toMatch(/^[A-Z][\w']+ [A-Z]\w+$/);
+    expect(WORKOUT_NAMES.map((n) => n.name)).toContain(a.name);
+    expect(a.name.split(' ').length).toBeLessThanOrEqual(3);
     expect(generateWorkout(base).name).toBe(a.name);
     const names = new Set(Array.from({ length: 12 }, (_, i) => generateWorkout({ ...base, shuffle: i }).name));
     expect(names.size).toBeGreaterThan(3);
@@ -87,5 +92,70 @@ describe('applyConfig', () => {
     expect(ex.load).toEqual({ kind: 'bell', value: 53, unit: 'lb' });
     expect(parseReps(ex.reps)).toBe(12);
     out.blocks.filter((b) => b.format === 'WARMUP' || b.format === 'COOLDOWN').forEach((b) => b.exercises.forEach((e) => expect(e.load).toBeUndefined()));
+  });
+});
+
+describe('quick sessions', () => {
+  it('a 15-minute session lands near 15 minutes', () => {
+    const w = generateWorkout({ dateKey: MON, dayType: 'full', minutes: 15, maxLevel: 'intermediate' });
+    expect(w.totalSec / 60).toBeGreaterThan(11);
+    expect(w.totalSec / 60).toBeLessThan(19);
+  });
+});
+
+describe('doubles', () => {
+  it('formats two bells', () => {
+    const l = { kind: 'bell', value: 16, unit: 'kg', count: 2 } as const;
+    expect(formatLoad(l, 'kg')).toEqual({ main: '2 × 16 kg', sub: '≈ 2 × 35 lb' });
+    expect(shortLoad(l, 'kg')).toBe('2×16 kg');
+  });
+});
+
+describe('swaps', () => {
+  const w = generateWorkout({ dateKey: MON, dayType: 'upper', minutes: 30, maxLevel: 'intermediate' });
+  const emom = w.blocks.find((b) => b.format === 'EMOM')!;
+  const be = emom.exercises[0];
+  const key = slotKey(emom.id, be.exerciseId);
+
+  it('puts any catalog movement in a slot, keeping reps', () => {
+    const cfg = resolveConfig(w, undefined, ctx);
+    const swapped = swapSlot({ ...cfg[key], reps: 9 }, be, EXERCISE_BY_ID['reverse-lunge'], ctx);
+    expect(swapped.exerciseId).toBe('reverse-lunge');
+    expect(swapped.reps).toBe(9);
+    expect(slotRepsLabel(swapped, be)).toBe('9/side');
+    const out = applyConfig(w, { ...cfg, [key]: swapped });
+    expect(out.blocks.find((b) => b.id === emom.id)!.exercises[0].exerciseId).toBe('reverse-lunge');
+  });
+
+  it('swapping back to the original clears the swap', () => {
+    const cfg = resolveConfig(w, undefined, ctx);
+    const there = swapSlot(cfg[key], be, EXERCISE_BY_ID['push-up'], ctx);
+    expect(there.load).toEqual({ kind: 'bw', unit: 'kg' });
+    const back = swapSlot(there, be, EXERCISE_BY_ID[be.exerciseId], ctx);
+    expect(back.exerciseId).toBeUndefined();
+  });
+
+  it('works with a movement the user added', () => {
+    const db = makeCustomExercise('  Dumbbell   Floor Press ', false);
+    expect(db.id).toBe('custom-dumbbell-floor-press');
+    expect(db.name).toBe('Dumbbell Floor Press');
+    registerCustomExercises([db]);
+    expect(getExercise(db.id)?.name).toBe('Dumbbell Floor Press');
+    const cfg = resolveConfig(w, undefined, ctx);
+    const s = swapSlot(cfg[key], be, db, ctx);
+    expect(s.load.kind).toBe('bell');
+    const out = applyConfig(w, { ...cfg, [key]: s });
+    expect(out.blocks.find((b) => b.id === emom.id)!.exercises[0].exerciseId).toBe(db.id);
+    registerCustomExercises([]);
+  });
+
+  it('swaps apply in the warm-up too, without a load', () => {
+    const warm = w.blocks.find((b) => b.format === 'WARMUP')!;
+    const wk = slotKey(warm.id, warm.exercises[0].exerciseId);
+    const cfg = resolveConfig(w, undefined, ctx);
+    const out = applyConfig(w, { ...cfg, [wk]: { ...cfg[wk], exerciseId: 'halo' } });
+    const e = out.blocks.find((b) => b.id === warm.id)!.exercises[0];
+    expect(e.exerciseId).toBe('halo');
+    expect(e.load).toBeUndefined();
   });
 });

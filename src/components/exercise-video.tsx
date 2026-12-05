@@ -2,7 +2,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { videoFor, type VideoSource } from '@/data/videos';
-import { EXERCISE_BY_ID } from '@/data/exercises';
+import { getExercise } from '@/data/exercises';
 import { Font, Radius, usePalette } from '@/theme';
 
 import { KettlebellIcon } from './icons';
@@ -32,7 +32,7 @@ function Player({ source }: { source: VideoSource }) {
 
 function Placeholder({ exerciseId, compact }: { exerciseId: string; compact?: boolean }) {
   const p = usePalette();
-  const name = EXERCISE_BY_ID[exerciseId]?.name ?? exerciseId;
+  const name = getExercise(exerciseId)?.name ?? exerciseId;
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: p.surfaceAlt, alignItems: 'center', justifyContent: 'center', gap: 8 }]}>
       <View style={{ position: 'absolute', top: 8, left: 8, right: 8 }}>

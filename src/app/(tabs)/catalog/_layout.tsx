@@ -14,7 +14,7 @@ export default function CatalogLayout() {
         headerTitleStyle: { fontFamily: Font.displaySemi },
       }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="[id]" options={{ title: '', headerBackTitle: 'Catalog' }} />
+      <Stack.Screen name="[id]" options={{ title: '', headerBackTitle: 'Exercises' }} />
     </Stack>
   );
 }

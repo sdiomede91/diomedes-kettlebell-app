@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { WeightUnit } from '@/data/bells';
@@ -38,7 +38,7 @@ export function Sheet({ visible, onClose, title, subtitle, header, footer, child
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Close" onPress={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(8,12,20,0.55)' }} />
         <Animated.View
           style={{
@@ -76,7 +76,7 @@ export function Sheet({ visible, onClose, title, subtitle, header, footer, child
           {children}
           {footer ? <View style={{ paddingHorizontal: Space.md, paddingTop: Space.sm, gap: Space.sm }}>{footer}</View> : null}
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -86,6 +86,10 @@ export type SelectSection<T> = { title?: string; options: SelectOption<T>[] };
 
 const ROW_H = 54;
 const HEAD_H = 34;
+const ENTRY_H = 64;
+
+/** A free-entry row for values the list doesn't have (e.g. 40 reps, a 22.5 kg dumbbell). */
+export type CustomEntry = { label: string; suffix?: string; decimals?: boolean; onSubmit: (n: number) => void };
 
 /** A picker in a bottom sheet: list of options, ✓ on the selected one, opens scrolled to it. */
 export function SelectSheet<T>({
@@ -97,6 +101,7 @@ export function SelectSheet<T>({
   sections,
   isSelected,
   onSelect,
+  custom,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -106,12 +111,13 @@ export function SelectSheet<T>({
   sections: SelectSection<T>[];
   isSelected: (v: T) => boolean;
   onSelect: (v: T) => void;
+  custom?: CustomEntry;
 }) {
   const p = usePalette();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // Offset of the selected row, so the list opens with it in view.
-  let y = 0;
+  let y = custom ? ENTRY_H : 0;
   let target = 0;
   for (const s of sections) {
     if (s.title) y += HEAD_H;
@@ -126,7 +132,17 @@ export function SelectSheet<T>({
       <ScrollView
         ref={scroll}
         onLayout={() => scroll.current?.scrollTo({ y: Math.max(0, target - ROW_H * 2), animated: false })}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: Space.md }}>
+        {custom ? (
+          <CustomEntryRow
+            entry={custom}
+            onDone={(n) => {
+              custom.onSubmit(n);
+              onClose();
+            }}
+          />
+        ) : null}
         {sections.map((s, si) => (
           <View key={si}>
             {s.title ? (
@@ -172,6 +188,71 @@ export function SelectSheet<T>({
         ))}
       </ScrollView>
     </Sheet>
+  );
+}
+
+function CustomEntryRow({ entry, onDone }: { entry: CustomEntry; onDone: (n: number) => void }) {
+  const p = usePalette();
+  const [text, setText] = useState('');
+  const n = Number(text.replace(',', '.'));
+  const ok = text.trim() !== '' && Number.isFinite(n) && n > 0;
+  const submit = () => ok && onDone(entry.decimals ? Math.round(n * 10) / 10 : Math.round(n));
+  return (
+    <Row style={{ height: ENTRY_H, paddingHorizontal: Space.md, borderBottomWidth: 1, borderBottomColor: p.border }} gap={Space.sm}>
+      <T style={{ fontFamily: Font.semibold, fontSize: 15 }}>{entry.label}</T>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        placeholder="—"
+        placeholderTextColor={p.textMuted}
+        keyboardType={entry.decimals ? 'decimal-pad' : 'number-pad'}
+        returnKeyType="done"
+        onSubmitEditing={submit}
+        style={{
+          flex: 1,
+          textAlign: 'center',
+          borderWidth: 1,
+          borderColor: p.border,
+          borderRadius: Radius.sm,
+          paddingVertical: 8,
+          fontFamily: Font.semibold,
+          fontSize: 16,
+          color: p.text,
+          backgroundColor: p.surface,
+        }}
+      />
+      {entry.suffix ? <T variant="muted">{entry.suffix}</T> : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Set ${entry.label}`}
+        disabled={!ok}
+        onPress={submit}
+        style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: Radius.pill, backgroundColor: p.primary, opacity: ok ? 1 : 0.35 }}>
+        <T style={{ fontFamily: Font.semibold, fontSize: 14, color: p.onPrimary }}>Set</T>
+      </Pressable>
+    </Row>
+  );
+}
+
+/** Two-option segmented toggle (e.g. Single | Doubles). */
+export function Segmented<V extends string>({ value, options, onChange }: { value: V; options: { value: V; label: string }[]; onChange: (v: V) => void }) {
+  const p = usePalette();
+  return (
+    <Row gap={0} style={{ borderWidth: 1, borderColor: p.border, borderRadius: Radius.pill, padding: 3, backgroundColor: p.surface }}>
+      {options.map((o) => {
+        const on = value === o.value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.value)}
+            style={{ paddingVertical: 6, paddingHorizontal: 14, borderRadius: Radius.pill, backgroundColor: on ? p.primary : 'transparent' }}>
+            <T style={{ fontFamily: Font.semibold, fontSize: 13, letterSpacing: 1, color: on ? p.onPrimary : p.textMuted }}>{o.label.toUpperCase()}</T>
+          </Pressable>
+        );
+      })}
+    </Row>
   );
 }
 

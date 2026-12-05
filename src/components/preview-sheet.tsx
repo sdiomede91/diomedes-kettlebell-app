@@ -1,8 +1,9 @@
 import { ScrollView, View } from 'react-native';
 
 import { creedForDate } from '@/data/creeds';
-import { EXERCISE_BY_ID } from '@/data/exercises';
-import { repsLabel, shortLoad, slotKey, type WorkoutConfig } from '@/engine/config';
+import { getExercise } from '@/data/exercises';
+import { NAME_MEANING } from '@/data/names';
+import { shortLoad, slotKey, slotRepsLabel, type WorkoutConfig } from '@/engine/config';
 import { DAY_LABEL, type DayType, type Workout } from '@/engine/types';
 import { useStore } from '@/store';
 import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
@@ -46,9 +47,16 @@ export function PreviewSheet({
       }>
       <ScrollView contentContainerStyle={{ padding: Space.md, gap: Space.md }}>
         <Meander height={12} opacity={0.55} />
-        <T variant="display" style={{ fontSize: 30, lineHeight: 38 }}>
-          {workout.name}
-        </T>
+        <View>
+          <T variant="display" style={{ fontSize: 30, lineHeight: 38 }}>
+            {workout.name}
+          </T>
+          {NAME_MEANING[workout.name] ? (
+            <T variant="muted" style={{ fontStyle: 'italic' }}>
+              {NAME_MEANING[workout.name]}
+            </T>
+          ) : null}
+        </View>
         <Row style={{ flexWrap: 'wrap' }} gap={6}>
           <Tag label={DAY_LABEL[workout.dayType]} bg={tint} fg={p.bg} />
           <Tag label={`⏱ ${Math.round(workout.totalSec / 60)} min`} bg={p.surfaceAlt} fg={p.text} />
@@ -69,11 +77,12 @@ export function PreviewSheet({
             <View style={{ borderLeftWidth: 3, borderLeftColor: tint, paddingLeft: Space.md, gap: 10 }}>
               {b.exercises.map((e) => {
                 const c = config[slotKey(b.id, e.exerciseId)];
-                const reps = c ? repsLabel(c.reps, e.reps) : (e.reps ?? '—');
+                const reps = c ? slotRepsLabel(c, e) : (e.reps ?? '—');
+                const id = c?.exerciseId ?? e.exerciseId;
                 const timed = reps === '—';
                 return (
                   <Row key={e.exerciseId} style={{ justifyContent: 'space-between' }}>
-                    <T style={{ flex: 1, fontSize: 16 }}>{EXERCISE_BY_ID[e.exerciseId]?.name}</T>
+                    <T style={{ flex: 1, fontSize: 16 }}>{getExercise(id)?.name ?? id}</T>
                     <T variant="muted">
                       {timed ? `${b.workSec}s` : /\d$/.test(reps) ? `${reps} reps` : reps}
                       {c && b.format !== 'WARMUP' && b.format !== 'COOLDOWN' ? ` · ${shortLoad(c.load, unit)}` : ''}

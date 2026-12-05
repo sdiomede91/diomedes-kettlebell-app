@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ChevronIcon } from '@/components/icons';
-import { Button, Card, Row, Screen, T } from '@/components/ui';
-import { EXERCISE_BY_ID } from '@/data/exercises';
+import { Button, Card, PageHeader, Row, Screen, T } from '@/components/ui';
+import { getExercise } from '@/data/exercises';
 import { fromDateKey, todayKey, toDateKey } from '@/engine/date';
 import { currentStreak, longestStreak } from '@/engine/streak';
 import { DAY_LABEL } from '@/engine/types';
@@ -39,12 +39,7 @@ export default function Log() {
 
   return (
     <Screen>
-      <View style={{ gap: 4 }}>
-        <T variant="display" style={{ fontSize: 28 }}>
-          Log
-        </T>
-        <T variant="muted">Private. Seen by no one but you.</T>
-      </View>
+      <PageHeader title="History" subtitle="Private. Seen by no one but you." />
 
       <Row gap={Space.sm}>
         <Stat label="Streak" value={streak} />
@@ -60,7 +55,7 @@ export default function Log() {
           <T variant="label">Your bells</T>
           {heaviest.map(([id, v]) => (
             <Row key={id} style={{ justifyContent: 'space-between' }}>
-              <T style={{ flex: 1 }}>{EXERCISE_BY_ID[id]?.name ?? id}</T>
+              <T style={{ flex: 1 }}>{getExercise(id)?.name ?? id}</T>
               <T variant="muted">
                 last {v.last} · best{' '}
                 <T style={{ fontFamily: Font.semibold }}>
@@ -201,7 +196,7 @@ function SessionRow({ s }: { s: SessionLog }) {
           <View style={{ gap: 4, marginTop: 4 }}>
             {s.entries.map((e) => (
               <Row key={e.exerciseId} style={{ justifyContent: 'space-between' }}>
-                <T variant="muted">{EXERCISE_BY_ID[e.exerciseId]?.name}</T>
+                <T variant="muted">{getExercise(e.exerciseId)?.name ?? e.exerciseId}</T>
                 <T variant="muted">
                   {e.weight !== undefined ? `${roundWeight(convert(e.weight, e.unit ?? unit, unit))} ${unit}` : 'BW'}
                   {e.reps ? ` × ${e.reps}` : ''}

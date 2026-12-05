@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { WeightUnit } from '@/data/bells';
-import type { Level } from '@/data/exercises';
+import { makeCustomExercise, registerCustomExercises, type Exercise, type Level } from '@/data/exercises';
 import type { Bodyweight, SlotConfig, WorkoutConfig } from '@/engine/config';
 import { addDays, todayKey } from '@/engine/date';
 import { DEFAULT_ROTATION } from '@/engine/rotation';
@@ -65,7 +65,12 @@ type State = {
   /** Reps/load chosen per workout id, keyed by slotKey(). */
   configs: Record<string, { dateKey: string; slots: WorkoutConfig }>;
   lastPreviewDate: string | null;
+  /** Movements the user added themselves (e.g. "Dumbbell Floor Press"). */
+  customExercises: Exercise[];
 
+  /** Adds (or returns the existing) custom movement with this name. */
+  addCustomExercise: (name: string, bodyweight: boolean, unilateral?: boolean) => Exercise;
+  removeCustomExercise: (id: string) => void;
   setSlot: (workoutId: string, dateKey: string, key: string, slot: SlotConfig) => void;
   resetConfig: (workoutId: string) => void;
   markPreviewed: (dateKey: string) => void;
@@ -85,18 +90,28 @@ export type ExportShape = {
   settings: Settings;
   flexOverrides: Record<string, DayType>;
   sessions: SessionLog[];
+  customExercises?: Exercise[];
 };
 
 export const useStore = create<State>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       settings: DEFAULT_SETTINGS,
       flexOverrides: {},
       shuffles: {},
       sessions: [],
       configs: {},
       lastPreviewDate: null,
+      customExercises: [],
 
+      addCustomExercise: (name, bodyweight, unilateral) => {
+        const ex = makeCustomExercise(name, bodyweight, unilateral);
+        const existing = get().customExercises.find((e) => e.id === ex.id);
+        if (existing) return existing;
+        set((s) => ({ customExercises: [...s.customExercises, ex] }));
+        return ex;
+      },
+      removeCustomExercise: (id) => set((s) => ({ customExercises: s.customExercises.filter((e) => e.id !== id) })),
       setSlot: (workoutId, dateKey, key, slot) =>
         set((s) => {
           const cutoff = addDays(todayKey(), -14);
@@ -128,22 +143,30 @@ export const useStore = create<State>()(
           settings: migrateSettings(data.settings),
           flexOverrides: data.flexOverrides ?? {},
           sessions: data.sessions ?? [],
+          customExercises: data.customExercises ?? [],
         })),
       resetAll: () =>
-        set(() => ({ settings: DEFAULT_SETTINGS, flexOverrides: {}, shuffles: {}, sessions: [], configs: {}, lastPreviewDate: null })),
+        set(() => ({ settings: DEFAULT_SETTINGS, flexOverrides: {}, shuffles: {}, sessions: [], configs: {}, lastPreviewDate: null, customExercises: [] })),
     }),
     {
       name: 'diomedes-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 2,
+      version: 3,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<State>;
         if (version < 2 && p.settings) p.settings = migrateSettings(p.settings);
+        if (version < 3) p.customExercises = p.customExercises ?? [];
         return p as State;
       },
     },
   ),
 );
+
+// Keep the exercise lookup in step with the user's own movements.
+registerCustomExercises(useStore.getState().customExercises);
+useStore.subscribe((s, prev) => {
+  if (s.customExercises !== prev.customExercises) registerCustomExercises(s.customExercises);
+});
 
 /** v1 stored `bells` as one list in the current unit; v2 keeps a list per unit. */
 function migrateSettings(raw: unknown): Settings {
@@ -164,6 +187,7 @@ export function exportData(): ExportShape {
     settings: s.settings,
     flexOverrides: s.flexOverrides,
     sessions: s.sessions,
+    customExercises: s.customExercises,
   };
 }
 

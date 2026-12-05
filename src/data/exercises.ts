@@ -8,7 +8,9 @@ export type Pattern =
   | 'carry'
   | 'core'
   | 'ballistic'
-  | 'mobility';
+  | 'mobility'
+  /** Movements the user adds themselves. */
+  | 'custom';
 export type Level = 'base' | 'intermediate' | 'advanced';
 
 export type Exercise = {
@@ -481,6 +483,46 @@ export const PATTERN_LABEL: Record<Pattern, string> = {
   core: 'Core',
   ballistic: 'Ballistic',
   mobility: 'Mobility',
+  custom: 'Your movements',
 };
+
+// ── Custom movements ─────────────────────────────────────────
+// The store keeps the user's own movements; it registers them here so every
+// screen can resolve an id with getExercise() without reading the store.
+let CUSTOM: Record<string, Exercise> = {};
+
+export function registerCustomExercises(list: Exercise[]) {
+  CUSTOM = Object.fromEntries(list.map((e) => [e.id, e]));
+}
+
+/** Catalog movement or one of the user's own. */
+export function getExercise(id: string): Exercise | undefined {
+  return EXERCISE_BY_ID[id] ?? CUSTOM[id];
+}
+
+export function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** A user-defined movement: no cues, no video, works anywhere in a workout. */
+export function makeCustomExercise(name: string, bodyweight: boolean, unilateral = false): Exercise {
+  const clean = name.trim().replace(/\s+/g, ' ');
+  return {
+    id: `custom-${slugify(clean) || 'movement'}`,
+    name: clean,
+    focus: ['upper', 'lower', 'full'],
+    pattern: 'custom',
+    level: 'base',
+    unilateral,
+    bodyweight: bodyweight || undefined,
+    summary: 'Your own movement.',
+    cues: [],
+    mistakes: [],
+  };
+}
 
 export const LEVEL_RANK: Record<Level, number> = { base: 0, intermediate: 1, advanced: 2 };

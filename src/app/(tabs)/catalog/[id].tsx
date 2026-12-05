@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { ExerciseVideo } from '@/components/exercise-video';
 import { Card, Row, Screen, T } from '@/components/ui';
-import { EXERCISE_BY_ID, PATTERN_LABEL } from '@/data/exercises';
+import { getExercise, PATTERN_LABEL } from '@/data/exercises';
 import { convert, roundWeight } from '@/engine/config';
 import { useStore } from '@/store';
 import { Radius, Space, usePalette } from '@/theme';
@@ -11,7 +11,7 @@ import { Radius, Space, usePalette } from '@/theme';
 export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const p = usePalette();
-  const e = EXERCISE_BY_ID[id];
+  const e = getExercise(id);
   const sessions = useStore((s) => s.sessions);
   const unit = useStore((s) => s.settings.unit);
 

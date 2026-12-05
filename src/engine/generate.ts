@@ -25,6 +25,7 @@ const SLOTS: Record<TrainingDayType, Slots> = {
 
 /** Minutes for each main block by session length. */
 const BUDGET: Record<SessionLength, { emom: number; circuitRounds: number; amrap: number; mobilityRounds: number }> = {
+  15: { emom: 6, circuitRounds: 1, amrap: 0, mobilityRounds: 2 },
   20: { emom: 8, circuitRounds: 2, amrap: 0, mobilityRounds: 3 },
   30: { emom: 10, circuitRounds: 3, amrap: 4, mobilityRounds: 5 },
   45: { emom: 14, circuitRounds: 5, amrap: 8, mobilityRounds: 8 },
@@ -40,6 +41,7 @@ const STRENGTH_REPS: Record<Pattern, string> = {
   core: '6',
   carry: '30s',
   mobility: '5',
+  custom: '8',
 };
 
 function repsFor(ex: Exercise, base = STRENGTH_REPS[ex.pattern]): string {
@@ -179,7 +181,7 @@ export function generateWorkout(opts: GenerateOptions): Workout {
     dateKey,
     dayType,
     title: DAY_LABEL[dayType],
-    name: workoutName(seed, blocks),
+    name: workoutName(seed),
     blocks,
     totalSec: 0,
     seed,

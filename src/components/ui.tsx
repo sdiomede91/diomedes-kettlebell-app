@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import {
   Pressable,
@@ -135,4 +136,29 @@ export function Row({ children, style, gap = Space.sm }: { children: ReactNode; 
 export function Divider() {
   const p = usePalette();
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: p.border }} />;
+}
+
+/** "‹ Home / Title" breadcrumb for screens reached from the home tiles. */
+export function PageHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+  const p = usePalette();
+  const back = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+  return (
+    <View style={{ gap: 4, paddingBottom: Space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.border }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to Home" onPress={back} hitSlop={10}>
+          <Row gap={6}>
+            <Text style={{ fontFamily: Font.medium, fontSize: 22, color: p.textMuted, marginTop: -2 }}>‹</Text>
+            <Text style={{ fontFamily: Font.medium, fontSize: 15, color: p.textMuted }}>Home</Text>
+            <Text style={{ fontFamily: Font.medium, fontSize: 15, color: p.border }}>/</Text>
+          </Row>
+        </Pressable>
+        {right}
+      </Row>
+      <Text style={{ fontFamily: Font.display, fontSize: 28, letterSpacing: 1.5, color: p.text }}>{title}</Text>
+      {subtitle ? <Text style={{ fontFamily: Font.body, fontSize: 14, color: p.textMuted }}>{subtitle}</Text> : null}
+    </View>
+  );
 }

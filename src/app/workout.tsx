@@ -1,29 +1,33 @@
-import { Link, Redirect, router } from 'expo-router';
+import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChevronIcon, ShuffleIcon } from '@/components/icons';
+import { ChevronIcon, ShuffleIcon, SwapIcon } from '@/components/icons';
 import { LoadSheet } from '@/components/load-sheet';
 import { Meander } from '@/components/meander';
 import { PreviewSheet } from '@/components/preview-sheet';
 import { SelectSheet, UnitToggle } from '@/components/sheet';
+import { SwapSheet } from '@/components/swap-sheet';
 import { Button, Row, T } from '@/components/ui';
-import { EXERCISE_BY_ID } from '@/data/exercises';
-import { applyConfig, formatLoad, repsLabel, slotKey } from '@/engine/config';
+import { getExercise } from '@/data/exercises';
+import { NAME_MEANING } from '@/data/names';
+import { applyConfig, formatLoad, slotKey, slotRepsLabel, swapSlot } from '@/engine/config';
 import { DAY_LABEL, type Block } from '@/engine/types';
-import { useToday } from '@/lib/use-today';
+import { isWorkoutKind, kindLabel, useWorkout, type WorkoutKind } from '@/lib/use-today';
 import { useActive, useStore } from '@/store';
 import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
 
 const REP_OPTIONS: (number | null)[] = [null, ...Array.from({ length: 30 }, (_, i) => i + 1)];
 
-type Open = { kind: 'reps' | 'load'; block: Block; exerciseId: string } | null;
+type Open = { kind: 'reps' | 'load' | 'swap'; block: Block; exerciseId: string } | null;
 
 export default function WorkoutSetup() {
-  const t = useToday();
+  const params = useLocalSearchParams<{ kind?: string }>();
+  const kind: WorkoutKind = isWorkoutKind(params.kind) ? params.kind : 'today';
+  const t = useWorkout(kind);
   if (!t.workout) return <Redirect href="/" />;
-  return <Setup />;
+  return <Setup kind={kind} />;
 }
 
 function schemeLine(b: Block) {
@@ -33,10 +37,10 @@ function schemeLine(b: Block) {
   return `${rounds}:${b.workSec} WORK${b.restSec ? ` / :${b.restSec} REST` : ''}`;
 }
 
-function Setup() {
+function Setup({ kind }: { kind: WorkoutKind }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { today, workout: w, config, flexed, scheduled } = useToday();
+  const { workout: w, config, flexed, scheduled, day, shuffleKey } = useWorkout(kind);
   const workout = w!;
   const settings = useStore((s) => s.settings);
   const update = useStore((s) => s.updateSettings);
@@ -49,14 +53,18 @@ function Setup() {
   const tint = dayColor(workout.dayType, p);
   const unit = settings.unit;
   const owned = settings.bells[unit];
+  const sessions = useStore((s) => s.sessions);
 
   const start = () => {
     begin(applyConfig(workout, config), { scheduled, flexed });
     router.push('/session');
   };
 
-  const openSlot = open ? config[slotKey(open.block.id, open.exerciseId)] : undefined;
-  const openEx = open ? EXERCISE_BY_ID[open.exerciseId] : undefined;
+  const openKey = open ? slotKey(open.block.id, open.exerciseId) : '';
+  const openSlot = open ? config[openKey] : undefined;
+  const openOriginal = open ? getExercise(open.exerciseId) : undefined;
+  const openEx = openSlot?.exerciseId ? (getExercise(openSlot.exerciseId) ?? openOriginal) : openOriginal;
+  const save = (slot: NonNullable<typeof openSlot>) => setSlot(workout.id, workout.dateKey, openKey, slot);
   // Movement numbers run across blocks: 1, 2, 3 …
   const firstNumber = workout.blocks.map((_, i) => workout.blocks.slice(0, i).reduce((a, b) => a + b.exercises.length, 1));
 
@@ -68,14 +76,21 @@ function Setup() {
           <Pressable accessibilityLabel="Back" accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={12} style={{ transform: [{ scaleX: -1 }] }}>
             <ChevronIcon size={26} color={p.text} />
           </Pressable>
-          <T variant="label">Set up · {DAY_LABEL[workout.dayType]}</T>
+          <T variant="label">Set up · {kindLabel(kind, day)}</T>
           <UnitToggle unit={unit} onChange={(u) => update({ unit: u })} />
         </Row>
 
         <View style={{ gap: Space.sm }}>
-          <T variant="display" style={{ fontSize: 32, lineHeight: 40 }}>
-            {workout.name}
-          </T>
+          <View>
+            <T variant="display" style={{ fontSize: 32, lineHeight: 40 }}>
+              {workout.name}
+            </T>
+            {NAME_MEANING[workout.name] ? (
+              <T variant="muted" style={{ fontStyle: 'italic' }}>
+                {NAME_MEANING[workout.name]}
+              </T>
+            ) : null}
+          </View>
           <Row style={{ justifyContent: 'space-between' }}>
             <Row gap={6}>
               <View style={{ backgroundColor: tint, borderRadius: Radius.sm, paddingHorizontal: 10, paddingVertical: 5 }}>
@@ -89,13 +104,15 @@ function Setup() {
               <IconBtn label="Preview" onPress={() => setPreview(true)}>
                 <T style={{ fontFamily: Font.semibold, fontSize: 15, color: p.text }}>ⓘ</T>
               </IconBtn>
-              <IconBtn label="Reshuffle" onPress={() => reshuffle(today)}>
+              <IconBtn label="Reshuffle" onPress={() => reshuffle(shuffleKey)}>
                 <ShuffleIcon size={18} color={p.text} />
               </IconBtn>
             </Row>
           </Row>
           <Row style={{ justifyContent: 'space-between' }}>
-            <T variant="muted">Set reps and load for each movement.</T>
+            <T variant="muted" style={{ flex: 1 }}>
+              Tap to change reps, load or the movement itself.
+            </T>
             <Pressable onPress={() => resetConfig(workout.id)} hitSlop={8}>
               <T variant="small" color={p.accent}>
                 Reset
@@ -121,27 +138,66 @@ function Setup() {
               </Row>
               {b.note ? <T variant="muted" style={{ fontSize: 13 }}>{b.note}</T> : null}
               {b.exercises.map((e, ei) => {
-                const ex = EXERCISE_BY_ID[e.exerciseId];
+                const original = getExercise(e.exerciseId);
                 const c = config[slotKey(b.id, e.exerciseId)];
+                if (!original || !c) return null;
+                const ex = (c.exerciseId && getExercise(c.exerciseId)) || original;
+                const swapped = ex.id !== original.id;
                 const n = firstNumber[bi] + ei;
                 const ld = formatLoad(c.load, unit, settings.bodyweight);
+                const ctx = { sessions, unit, bells: owned };
                 return (
                   <View key={e.exerciseId} style={{ gap: Space.sm, paddingTop: Space.sm, borderTopWidth: 1, borderTopColor: p.border }}>
-                    <Row>
-                      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: p.primary, alignItems: 'center', justifyContent: 'center' }}>
+                    <Row style={{ alignItems: 'flex-start' }}>
+                      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: p.primary, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
                         <T style={{ fontFamily: Font.semibold, fontSize: 12, color: p.onPrimary }}>{n}</T>
                       </View>
-                      <Link href={{ pathname: '/catalog/[id]', params: { id: ex.id } }} asChild>
-                        <Pressable style={{ flex: 1 }}>
-                          <T style={{ fontFamily: Font.displaySemi, fontSize: 17 }}>{ex.name}</T>
-                        </Pressable>
-                      </Link>
+                      <View style={{ flex: 1 }}>
+                        <Link href={{ pathname: '/catalog/[id]', params: { id: ex.id } }} asChild>
+                          <Pressable>
+                            <T style={{ fontFamily: Font.displaySemi, fontSize: 17 }}>{ex.name}</T>
+                          </Pressable>
+                        </Link>
+                        {swapped ? (
+                          <Row gap={6}>
+                            <T variant="small">was {original.name}</T>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Undo swap, back to ${original.name}`}
+                              hitSlop={8}
+                              onPress={() => setSlot(workout.id, workout.dateKey, slotKey(b.id, e.exerciseId), swapSlot(c, e, original, ctx))}>
+                              <T variant="small" color={p.accent}>
+                                · undo
+                              </T>
+                            </Pressable>
+                          </Row>
+                        ) : null}
+                      </View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Swap ${ex.name}`}
+                        onPress={() => setOpen({ kind: 'swap', block: b, exerciseId: e.exerciseId })}
+                        hitSlop={6}
+                        style={({ pressed }) => ({
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          paddingVertical: 6,
+                          paddingHorizontal: 12,
+                          borderRadius: Radius.pill,
+                          borderWidth: 1,
+                          borderColor: p.border,
+                          backgroundColor: pressed ? p.surfaceAlt : 'transparent',
+                        })}>
+                        <SwapIcon size={14} color={p.text} />
+                        <T style={{ fontFamily: Font.semibold, fontSize: 13 }}>Swap</T>
+                      </Pressable>
                     </Row>
                     {!light && (
                       <Row gap={Space.sm} style={{ alignItems: 'flex-start' }}>
                         <Field
                           label={b.format === 'INTERVAL' ? 'Reps / round' : 'Reps'}
-                          main={repsLabel(c.reps, e.reps)}
+                          main={slotRepsLabel(c, e)}
                           onPress={() => setOpen({ kind: 'reps', block: b, exerciseId: e.exerciseId })}
                         />
                         <Field label="Load" main={ld.main} sub={ld.sub} onPress={() => setOpen({ kind: 'load', block: b, exerciseId: e.exerciseId })} />
@@ -165,9 +221,30 @@ function Setup() {
           onClose={() => setOpen(null)}
           title="Select reps"
           subtitle={`${openEx.name} · ${open.block.title}`}
-          sections={[{ options: REP_OPTIONS.map((r) => ({ value: r, label: r === null ? '— (work the full interval)' : String(r) })) }]}
+          sections={[
+            {
+              options: [...REP_OPTIONS, ...(openSlot.reps !== null && openSlot.reps > 30 ? [openSlot.reps] : [])].map((r) => ({
+                value: r,
+                label: r === null ? '— (work the full interval)' : openEx.unilateral ? `${r} per side` : String(r),
+              })),
+            },
+          ]}
           isSelected={(r) => r === openSlot.reps}
-          onSelect={(r) => setSlot(workout.id, workout.dateKey, slotKey(open.block.id, open.exerciseId), { ...openSlot, reps: r })}
+          onSelect={(r) => save({ ...openSlot, reps: r })}
+          custom={{ label: 'Other', suffix: openEx.unilateral ? 'per side' : 'reps', onSubmit: (r) => save({ ...openSlot, reps: r }) }}
+        />
+      )}
+      {open && openSlot && openEx && openOriginal && open.kind === 'swap' && (
+        <SwapSheet
+          visible
+          onClose={() => setOpen(null)}
+          original={openOriginal}
+          current={openEx}
+          context={open.block.title}
+          onPick={(ex) => {
+            const be = open.block.exercises.find((x) => x.exerciseId === open.exerciseId)!;
+            save(swapSlot(openSlot, be, ex, { sessions, unit, bells: owned }));
+          }}
         />
       )}
       {open && openSlot && openEx && open.kind === 'load' && (
@@ -177,7 +254,7 @@ function Setup() {
           exercise={openEx}
           context={open.block.title}
           value={openSlot.load}
-          onChange={(l) => setSlot(workout.id, workout.dateKey, slotKey(open.block.id, open.exerciseId), { ...openSlot, load: l })}
+          onChange={(l) => save({ ...openSlot, load: l })}
           unit={unit}
           onUnit={(u) => update({ unit: u })}
           owned={owned}

@@ -4,7 +4,7 @@ import { Pressable, TextInput, View } from 'react-native';
 
 import { ExerciseVideo } from '@/components/exercise-video';
 import { ChevronIcon } from '@/components/icons';
-import { Card, Chip, Row, Screen, T } from '@/components/ui';
+import { Card, Chip, PageHeader, Row, Screen, T } from '@/components/ui';
 import { EXERCISES, PATTERN_LABEL, type Focus, type Level, type Pattern } from '@/data/exercises';
 import { videoFor } from '@/data/videos';
 import { Font, Radius, Space, usePalette } from '@/theme';
@@ -34,14 +34,7 @@ export default function Catalog() {
 
   return (
     <Screen>
-      <View style={{ gap: 4 }}>
-        <T variant="display" style={{ fontSize: 28 }}>
-          Catalog
-        </T>
-        <T variant="muted">
-          {EXERCISES.length} movements · {filmed} filmed
-        </T>
-      </View>
+      <PageHeader title="Exercises" subtitle={`${EXERCISES.length} movements · ${filmed} filmed`} />
 
       <TextInput
         value={q}
@@ -67,7 +60,7 @@ export default function Catalog() {
         ))}
       </Row>
       <Row style={{ flexWrap: 'wrap' }}>
-        {(Object.keys(PATTERN_LABEL) as Pattern[]).map((pt) => (
+        {(Object.keys(PATTERN_LABEL) as Pattern[]).filter((pt) => pt !== 'custom').map((pt) => (
           <Chip key={pt} label={PATTERN_LABEL[pt]} selected={pattern === pt} onPress={() => setPattern(pattern === pt ? null : pt)} />
         ))}
       </Row>
