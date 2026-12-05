@@ -4,10 +4,8 @@ import { useMemo, useState, type ComponentType } from 'react';
 import { Pressable, View, type ColorValue } from 'react-native';
 
 import { BoltIcon, ChartIcon, GearIcon, KettlebellIcon, LayersIcon, ListIcon } from '@/components/icons';
-import { Meander } from '@/components/meander';
 import { PreviewSheet } from '@/components/preview-sheet';
 import { Row, Screen, T } from '@/components/ui';
-import { NAME_MEANING } from '@/data/names';
 import { addDays, fromDateKey } from '@/engine/date';
 import { scheduledDay, WEEKDAY_SHORT } from '@/engine/rotation';
 import { currentStreak } from '@/engine/streak';
@@ -70,40 +68,33 @@ export default function Home() {
         </View>
       </Row>
 
-      {/* Hero: today's work */}
-      <View style={{ backgroundColor: HERO_BG, borderRadius: Radius.lg, padding: Space.lg, gap: Space.md, overflow: 'hidden' }}>
-        <Meander color={HERO_FG} opacity={0.3} height={10} />
-        {workout ? (
-          <>
-            <View style={{ gap: 4 }}>
-              <T variant="label" color={HERO_MUTED}>
-                {doneToday ? 'Done today · no one needs to know' : 'Today’s work'}
-              </T>
-              <T style={{ fontFamily: Font.display, fontSize: 32, lineHeight: 40, letterSpacing: 1.5, color: HERO_FG }}>{workout.name}</T>
-              {NAME_MEANING[workout.name] ? (
-                <T style={{ fontFamily: Font.body, fontSize: 13, fontStyle: 'italic', color: HERO_MUTED }}>{NAME_MEANING[workout.name]}</T>
-              ) : null}
-              <T style={{ fontFamily: Font.medium, fontSize: 14, color: HERO_MUTED, marginTop: 2 }}>
-                {DAY_LABEL[day]} · {Math.round(workout.totalSec / 60)} min{flexed ? ` · flexed from ${DAY_LABEL[scheduled]}` : ''}
-              </T>
-            </View>
-            <Row gap={Space.sm}>
-              <HeroButton title="Preview" onPress={() => setPreview(true)} />
-              <HeroButton title={doneToday ? 'Train again →' : 'Set up →'} filled onPress={setUp} />
-            </Row>
-          </>
-        ) : (
-          <View style={{ gap: 6 }}>
+      {/* Hero: today's work — tap the card for Workout Info */}
+      {workout ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Workout info for ${workout.name}`}
+          onPress={() => setPreview(true)}
+          style={({ pressed }) => ({ backgroundColor: HERO_BG, borderRadius: Radius.lg, padding: Space.lg, gap: Space.md, opacity: pressed ? 0.95 : 1 })}>
+          <View style={{ gap: 4 }}>
             <T variant="label" color={HERO_MUTED}>
-              Today
+              {doneToday ? 'Done today' : 'Today’s work'}
             </T>
-            <T style={{ fontFamily: Font.display, fontSize: 32, color: HERO_FG }}>Rest</T>
-            <T style={{ fontFamily: Font.body, fontSize: 15, lineHeight: 22, color: HERO_MUTED }}>
-              Rest is part of the plan. Your streak is safe. Want to move anyway? Pick Quick or Workouts below.
+            <T style={{ fontFamily: Font.display, fontSize: 32, lineHeight: 40, letterSpacing: 1.5, color: HERO_FG }}>{workout.name}</T>
+            <T style={{ fontFamily: Font.medium, fontSize: 14, color: HERO_MUTED }}>
+              {DAY_LABEL[day]} · {Math.round(workout.totalSec / 60)} min · tap for info
             </T>
           </View>
-        )}
-      </View>
+          <HeroButton title={doneToday ? 'Train again →' : 'Start →'} filled onPress={setUp} />
+        </Pressable>
+      ) : (
+        <View style={{ backgroundColor: HERO_BG, borderRadius: Radius.lg, padding: Space.lg, gap: 6 }}>
+          <T variant="label" color={HERO_MUTED}>
+            Today
+          </T>
+          <T style={{ fontFamily: Font.display, fontSize: 32, color: HERO_FG }}>Rest</T>
+          <T style={{ fontFamily: Font.body, fontSize: 15, lineHeight: 22, color: HERO_MUTED }}>Your streak is safe. Want to move anyway? Pick Quick or Workouts.</T>
+        </View>
+      )}
 
       <WeekStrip today={today} />
 
@@ -183,37 +174,30 @@ function WeekStrip({ today }: { today: string }) {
   const dow = fromDateKey(today).getDay();
   const monday = addDays(today, -((dow + 6) % 7));
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const trained = days.filter((k) => done.has(k)).length;
   return (
-    <View style={{ backgroundColor: p.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: p.border, paddingHorizontal: Space.md, paddingVertical: 12, gap: 8 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T variant="label">This week</T>
-        <T variant="small">{trained} trained</T>
-      </Row>
-      <Row style={{ justifyContent: 'space-between' }}>
-        {days.map((k) => {
-          const d = scheduledDay(rotation, k);
-          const isToday = k === today;
-          const isDone = done.has(k);
-          return (
-            <View key={k} style={{ alignItems: 'center', gap: 4, flex: 1 }}>
-              <T variant="small" style={{ fontSize: 10 }} color={isToday ? p.text : p.textMuted}>
-                {WEEKDAY_SHORT[fromDateKey(k).getDay()]}
-              </T>
-              <View
-                style={{
-                  width: 14,
-                  height: 14,
-                  borderRadius: 7,
-                  backgroundColor: isDone ? dayColor(d, p) : 'transparent',
-                  borderWidth: isToday ? 2 : 1,
-                  borderColor: isToday ? p.text : dayColor(d, p),
-                }}
-              />
-            </View>
-          );
-        })}
-      </Row>
-    </View>
+    <Row style={{ justifyContent: 'space-between', paddingHorizontal: Space.sm }}>
+      {days.map((k) => {
+        const d = scheduledDay(rotation, k);
+        const isToday = k === today;
+        const isDone = done.has(k);
+        return (
+          <View key={k} style={{ alignItems: 'center', gap: 4, flex: 1 }}>
+            <T variant="small" style={{ fontSize: 10 }} color={isToday ? p.text : p.textMuted}>
+              {WEEKDAY_SHORT[fromDateKey(k).getDay()][0]}
+            </T>
+            <View
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: 5,
+                backgroundColor: isDone ? dayColor(d, p) : 'transparent',
+                borderWidth: isToday ? 2 : 1,
+                borderColor: isToday ? p.text : p.border,
+              }}
+            />
+          </View>
+        );
+      })}
+    </Row>
   );
 }

@@ -39,6 +39,8 @@ export type Workout = {
   /** Greek or Latin name, e.g. "Aretē" or "Amor Fati". */
   name: string;
   blocks: Block[];
+  /** Paragraphs for the preview's About box: warm-up, rest and effort guidance. */
+  about: string[];
   totalSec: number;
   seed: number;
 };

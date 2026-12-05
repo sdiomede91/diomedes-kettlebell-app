@@ -5,18 +5,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronIcon, ShuffleIcon, SwapIcon } from '@/components/icons';
 import { LoadSheet } from '@/components/load-sheet';
-import { Meander } from '@/components/meander';
 import { PreviewSheet } from '@/components/preview-sheet';
 import { SelectSheet, UnitToggle } from '@/components/sheet';
 import { SwapSheet } from '@/components/swap-sheet';
 import { Button, Row, T } from '@/components/ui';
 import { getExercise } from '@/data/exercises';
-import { NAME_MEANING } from '@/data/names';
 import { applyConfig, formatLoad, slotKey, slotRepsLabel, swapSlot } from '@/engine/config';
 import { DAY_LABEL, type Block } from '@/engine/types';
 import { isWorkoutKind, kindLabel, useWorkout, type WorkoutKind } from '@/lib/use-today';
 import { useActive, useStore } from '@/store';
-import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
+import { Font, Radius, Space, usePalette } from '@/theme';
 
 const REP_OPTIONS: (number | null)[] = [null, ...Array.from({ length: 30 }, (_, i) => i + 1)];
 
@@ -33,8 +31,8 @@ export default function WorkoutSetup() {
 function schemeLine(b: Block) {
   if (b.format === 'EMOM') return b.scheme.toUpperCase();
   if (b.format === 'AMRAP') return b.scheme.toUpperCase();
-  const rounds = b.rounds > 1 ? `${b.rounds} ROUNDS · ` : '';
-  return `${rounds}:${b.workSec} WORK${b.restSec ? ` / :${b.restSec} REST` : ''}`;
+  const rounds = `${b.rounds} ${b.rounds === 1 ? 'ROUND' : 'ROUNDS'}`;
+  return `${rounds} · ${b.workSec}s on${b.restSec ? ` / ${b.restSec}s off` : ''}`;
 }
 
 function Setup({ kind }: { kind: WorkoutKind }) {
@@ -50,7 +48,6 @@ function Setup({ kind }: { kind: WorkoutKind }) {
   const begin = useActive((s) => s.begin);
   const [open, setOpen] = useState<Open>(null);
   const [preview, setPreview] = useState(false);
-  const tint = dayColor(workout.dayType, p);
   const unit = settings.unit;
   const owned = settings.bells[unit];
   const sessions = useStore((s) => s.sessions);
@@ -80,63 +77,34 @@ function Setup({ kind }: { kind: WorkoutKind }) {
           <UnitToggle unit={unit} onChange={(u) => update({ unit: u })} />
         </Row>
 
-        <View style={{ gap: Space.sm }}>
-          <View>
-            <T variant="display" style={{ fontSize: 32, lineHeight: 40 }}>
-              {workout.name}
-            </T>
-            {NAME_MEANING[workout.name] ? (
-              <T variant="muted" style={{ fontStyle: 'italic' }}>
-                {NAME_MEANING[workout.name]}
-              </T>
-            ) : null}
-          </View>
+        <View style={{ gap: 6 }}>
+          <T variant="display" style={{ fontSize: 30, lineHeight: 38 }}>
+            {workout.name}
+          </T>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Row gap={6}>
-              <View style={{ backgroundColor: tint, borderRadius: Radius.sm, paddingHorizontal: 10, paddingVertical: 5 }}>
-                <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.bg }}>{DAY_LABEL[workout.dayType]}</T>
-              </View>
-              <View style={{ backgroundColor: p.surfaceAlt, borderRadius: Radius.sm, paddingHorizontal: 10, paddingVertical: 5 }}>
-                <T style={{ fontFamily: Font.semibold, fontSize: 13 }}>⏱ {Math.round(workout.totalSec / 60)} min</T>
-              </View>
-            </Row>
-            <Row gap={Space.md}>
-              <IconBtn label="Preview" onPress={() => setPreview(true)}>
-                <T style={{ fontFamily: Font.semibold, fontSize: 15, color: p.text }}>ⓘ</T>
+            <T variant="muted">
+              {DAY_LABEL[workout.dayType]} · {Math.round(workout.totalSec / 60)} min
+            </T>
+            <Row gap={Space.sm}>
+              <IconBtn label="Workout info" onPress={() => setPreview(true)}>
+                <T style={{ fontFamily: Font.semibold, fontSize: 15, color: p.text }}>i</T>
               </IconBtn>
               <IconBtn label="Reshuffle" onPress={() => reshuffle(shuffleKey)}>
-                <ShuffleIcon size={18} color={p.text} />
+                <ShuffleIcon size={16} color={p.text} />
+              </IconBtn>
+              <IconBtn label="Reset changes" onPress={() => resetConfig(workout.id)}>
+                <T style={{ fontFamily: Font.semibold, fontSize: 16, color: p.text }}>↺</T>
               </IconBtn>
             </Row>
           </Row>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <T variant="muted" style={{ flex: 1 }}>
-              Tap to change reps, load or the movement itself.
-            </T>
-            <Pressable onPress={() => resetConfig(workout.id)} hitSlop={8}>
-              <T variant="small" color={p.accent}>
-                Reset
-              </T>
-            </Pressable>
-          </Row>
-          <Meander height={10} opacity={0.45} />
         </View>
 
         {workout.blocks.map((b, bi) => {
-          const light = b.format === 'WARMUP' || b.format === 'COOLDOWN';
           return (
-            <View key={b.id} style={{ borderWidth: 1, borderColor: p.border, borderRadius: Radius.lg, backgroundColor: p.surface, padding: Space.md, gap: Space.md }}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Row gap={6}>
-                  <View style={{ backgroundColor: p.surfaceAlt, borderRadius: Radius.pill, paddingHorizontal: 10, paddingVertical: 4 }}>
-                    <T variant="label" style={{ color: p.text }}>
-                      {String.fromCharCode(65 + bi)} | {b.title}
-                    </T>
-                  </View>
-                </Row>
-                <T variant="label">{schemeLine(b)}</T>
-              </Row>
-              {b.note ? <T variant="muted" style={{ fontSize: 13 }}>{b.note}</T> : null}
+            <View key={b.id} style={{ borderWidth: 1, borderColor: p.border, borderRadius: Radius.lg, backgroundColor: p.surface, paddingHorizontal: Space.md, paddingTop: 12, paddingBottom: 4 }}>
+              <T variant="label">
+                {b.title} · {schemeLine(b)}
+              </T>
               {b.exercises.map((e, ei) => {
                 const original = getExercise(e.exerciseId);
                 const c = config[slotKey(b.id, e.exerciseId)];
@@ -147,15 +115,15 @@ function Setup({ kind }: { kind: WorkoutKind }) {
                 const ld = formatLoad(c.load, unit, settings.bodyweight);
                 const ctx = { sessions, unit, bells: owned };
                 return (
-                  <View key={e.exerciseId} style={{ gap: Space.sm, paddingTop: Space.sm, borderTopWidth: 1, borderTopColor: p.border }}>
+                  <View key={e.exerciseId} style={{ gap: 10, paddingVertical: 12, borderTopWidth: ei === 0 ? 0 : 1, borderTopColor: p.border }}>
                     <Row style={{ alignItems: 'flex-start' }}>
-                      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: p.primary, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
-                        <T style={{ fontFamily: Font.semibold, fontSize: 12, color: p.onPrimary }}>{n}</T>
+                      <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: p.border, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
+                        <T style={{ fontFamily: Font.semibold, fontSize: 12, color: p.textMuted }}>{n}</T>
                       </View>
                       <View style={{ flex: 1 }}>
                         <Link href={{ pathname: '/catalog/[id]', params: { id: ex.id } }} asChild>
                           <Pressable>
-                            <T style={{ fontFamily: Font.displaySemi, fontSize: 17 }}>{ex.name}</T>
+                            <T style={{ fontFamily: Font.semibold, fontSize: 16 }}>{ex.name}</T>
                           </Pressable>
                         </Link>
                         {swapped ? (
@@ -182,27 +150,19 @@ function Setup({ kind }: { kind: WorkoutKind }) {
                           flexDirection: 'row',
                           alignItems: 'center',
                           gap: 5,
-                          paddingVertical: 6,
-                          paddingHorizontal: 12,
+                          paddingVertical: 4,
+                          paddingHorizontal: 8,
                           borderRadius: Radius.pill,
-                          borderWidth: 1,
-                          borderColor: p.border,
                           backgroundColor: pressed ? p.surfaceAlt : 'transparent',
                         })}>
-                        <SwapIcon size={14} color={p.text} />
-                        <T style={{ fontFamily: Font.semibold, fontSize: 13 }}>Swap</T>
+                        <SwapIcon size={14} color={p.accent} />
+                        <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.accent }}>Swap</T>
                       </Pressable>
                     </Row>
-                    {!light && (
-                      <Row gap={Space.sm} style={{ alignItems: 'flex-start' }}>
-                        <Field
-                          label={b.format === 'INTERVAL' ? 'Reps / round' : 'Reps'}
-                          main={slotRepsLabel(c, e)}
-                          onPress={() => setOpen({ kind: 'reps', block: b, exerciseId: e.exerciseId })}
-                        />
-                        <Field label="Load" main={ld.main} sub={ld.sub} onPress={() => setOpen({ kind: 'load', block: b, exerciseId: e.exerciseId })} />
-                      </Row>
-                    )}
+                    <Row gap={Space.sm} style={{ paddingLeft: 34 }}>
+                      <Field label="Reps" main={slotRepsLabel(c, e)} onPress={() => setOpen({ kind: 'reps', block: b, exerciseId: e.exerciseId })} />
+                      <Field label="Load" main={ld.main} onPress={() => setOpen({ kind: 'load', block: b, exerciseId: e.exerciseId })} />
+                    </Row>
                   </View>
                 );
               })}
@@ -274,37 +234,35 @@ function Setup({ kind }: { kind: WorkoutKind }) {
   );
 }
 
-function Field({ label, main, sub, onPress }: { label: string; main: string; sub?: string; onPress: () => void }) {
+function Field({ label, main, onPress }: { label: string; main: string; onPress: () => void }) {
   const p = usePalette();
   return (
-    <View style={{ flex: 1, gap: 4 }}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${main}`}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        height: 44,
+        borderWidth: 1,
+        borderColor: p.border,
+        borderRadius: Radius.md,
+        paddingHorizontal: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: pressed ? p.surfaceAlt : p.bg,
+      })}>
       <T variant="label" style={{ fontSize: 10 }}>
         {label}
       </T>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${main}`}
-        onPress={onPress}
-        style={({ pressed }) => ({
-          minHeight: 58,
-          borderWidth: 1,
-          borderColor: p.border,
-          borderRadius: Radius.md,
-          paddingHorizontal: Space.md,
-          paddingVertical: 8,
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: pressed ? p.surfaceAlt : p.bg,
-        })}>
-        <View style={{ flex: 1 }}>
-          <T style={{ fontFamily: Font.display, fontSize: 19 }}>{main}</T>
-          {sub ? <T variant="small">{sub}</T> : null}
-        </View>
-        <View style={{ transform: [{ rotate: '90deg' }] }}>
-          <ChevronIcon size={16} color={p.textMuted} />
-        </View>
-      </Pressable>
-    </View>
+      <T numberOfLines={1} style={{ flex: 1, fontFamily: Font.semibold, fontSize: 15 }}>
+        {main}
+      </T>
+      <View style={{ transform: [{ rotate: '90deg' }] }}>
+        <ChevronIcon size={14} color={p.textMuted} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -316,7 +274,7 @@ function IconBtn({ children, onPress, label }: { children: React.ReactNode; onPr
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: p.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+      style={({ pressed }) => ({ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: p.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
       {children}
     </Pressable>
   );

@@ -3,7 +3,6 @@ import { Pressable, View } from 'react-native';
 
 import { ShuffleIcon } from '@/components/icons';
 import { PageHeader, Row, Screen, T } from '@/components/ui';
-import { NAME_MEANING } from '@/data/names';
 import { DAY_LABEL, type TrainingDayType } from '@/engine/types';
 import { useWorkout, type WorkoutKind } from '@/lib/use-today';
 import { useStore } from '@/store';
@@ -20,7 +19,7 @@ const KINDS: { kind: TrainingDayType; blurb: string }[] = [
 export default function Workouts() {
   return (
     <Screen>
-      <PageHeader title="Workouts" subtitle="Train any body part today. Your rotation stays as it is." />
+      <PageHeader title="Workouts" subtitle="Any body part, any day." />
       {KINDS.map((k) => (
         <WorkoutCard key={k.kind} kind={k.kind} blurb={k.blurb} />
       ))}
@@ -60,10 +59,6 @@ function WorkoutCard({ kind, blurb }: { kind: WorkoutKind; blurb: string }) {
           </Pressable>
         </Row>
         <T style={{ fontFamily: Font.display, fontSize: 22, letterSpacing: 1 }}>{workout.name}</T>
-        <T variant="small">
-          {NAME_MEANING[workout.name] ? `${NAME_MEANING[workout.name]} · ` : ''}
-          {blurb}
-        </T>
       </View>
     </Pressable>
   );

@@ -91,7 +91,6 @@ describe('applyConfig', () => {
     const ex = out.blocks.find((b) => b.id === emom.id)!.exercises[0];
     expect(ex.load).toEqual({ kind: 'bell', value: 53, unit: 'lb' });
     expect(parseReps(ex.reps)).toBe(12);
-    out.blocks.filter((b) => b.format === 'WARMUP' || b.format === 'COOLDOWN').forEach((b) => b.exercises.forEach((e) => expect(e.load).toBeUndefined()));
   });
 });
 
@@ -149,13 +148,22 @@ describe('swaps', () => {
     registerCustomExercises([]);
   });
 
-  it('swaps apply in the warm-up too, without a load', () => {
-    const warm = w.blocks.find((b) => b.format === 'WARMUP')!;
-    const wk = slotKey(warm.id, warm.exercises[0].exerciseId);
+  it('swaps apply in the conditioning circuit too', () => {
+    const circ = w.blocks.find((b) => b.format === 'INTERVAL')!;
+    const ck = slotKey(circ.id, circ.exercises[0].exerciseId);
     const cfg = resolveConfig(w, undefined, ctx);
-    const out = applyConfig(w, { ...cfg, [wk]: { ...cfg[wk], exerciseId: 'halo' } });
-    const e = out.blocks.find((b) => b.id === warm.id)!.exercises[0];
-    expect(e.exerciseId).toBe('halo');
-    expect(e.load).toBeUndefined();
+    const out = applyConfig(w, { ...cfg, [ck]: { ...cfg[ck], exerciseId: 'halo' } });
+    expect(out.blocks.find((b) => b.id === circ.id)!.exercises[0].exerciseId).toBe('halo');
+  });
+});
+
+describe('no warm-up or cool-down', () => {
+  it.each([15, 20, 30, 45] as const)('%i-minute sessions are main work only, near their length', (minutes) => {
+    for (const dayType of ['upper', 'lower', 'full', 'mobility'] as const) {
+      const w = generateWorkout({ dateKey: MON, dayType, minutes, maxLevel: 'intermediate' });
+      expect(w.blocks.some((b) => b.format === 'WARMUP' || b.format === 'COOLDOWN')).toBe(false);
+      expect(Math.abs(w.totalSec / 60 - minutes)).toBeLessThan(1.5);
+      expect(w.about[0]).toMatch(/warm up/i);
+    }
   });
 });

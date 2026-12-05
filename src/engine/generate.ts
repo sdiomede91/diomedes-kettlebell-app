@@ -1,5 +1,6 @@
 import { EXERCISES, LEVEL_RANK, type Exercise, type Focus, type Level, type Pattern } from '@/data/exercises';
 
+import { aboutFor } from './about';
 import { workoutName } from './names';
 import { hashString, mulberry32 } from './random';
 import { timelineDuration, buildTimeline } from './timer';
@@ -7,7 +8,6 @@ import {
   DAY_LABEL,
   focusForDay,
   type Block,
-  type BlockExercise,
   type GenerateOptions,
   type SessionLength,
   type TrainingDayType,
@@ -25,10 +25,10 @@ const SLOTS: Record<TrainingDayType, Slots> = {
 
 /** Minutes for each main block by session length. */
 const BUDGET: Record<SessionLength, { emom: number; circuitRounds: number; amrap: number; mobilityRounds: number }> = {
-  15: { emom: 6, circuitRounds: 1, amrap: 0, mobilityRounds: 2 },
-  20: { emom: 8, circuitRounds: 2, amrap: 0, mobilityRounds: 3 },
-  30: { emom: 10, circuitRounds: 3, amrap: 4, mobilityRounds: 5 },
-  45: { emom: 14, circuitRounds: 5, amrap: 8, mobilityRounds: 8 },
+  15: { emom: 8, circuitRounds: 1, amrap: 3, mobilityRounds: 3 },
+  20: { emom: 12, circuitRounds: 2, amrap: 0, mobilityRounds: 4 },
+  30: { emom: 12, circuitRounds: 3, amrap: 6, mobilityRounds: 6 },
+  45: { emom: 16, circuitRounds: 5, amrap: 9, mobilityRounds: 9 },
 };
 
 const STRENGTH_REPS: Record<Pattern, string> = {
@@ -89,20 +89,7 @@ export function generateWorkout(opts: GenerateOptions): Workout {
   const slots = SLOTS[dayType];
   const blocks: Block[] = [];
 
-  // Warm-up: three mobility drills.
-  const warm = [picker.pick('mobility'), picker.pick('mobility'), picker.pick(dayType === 'upper' ? 'core' : 'hinge')];
-  blocks.push({
-    id: 'warmup',
-    title: 'Warm-Up',
-    format: 'WARMUP',
-    scheme: '1 round · 40s on / 10s off',
-    rounds: 1,
-    workSec: 40,
-    restSec: 10,
-    exercises: warm.map((e) => ({ exerciseId: e.id })),
-    note: 'Light bell. Wake up the hips and shoulders.',
-  });
-
+  // No warm-up or cool-down blocks: the About text asks you to warm up on your own.
   if (dayType === 'mobility') {
     const ex = slots.circuit.map((p) => picker.pick(p));
     blocks.push({
@@ -162,30 +149,18 @@ export function generateWorkout(opts: GenerateOptions): Workout {
     }
   }
 
-  // Cool-down
-  const cool: BlockExercise[] = [picker.pick('mobility'), picker.pick('core')].map((e) => ({ exerciseId: e.id }));
-  blocks.push({
-    id: 'cooldown',
-    title: 'Cool-Down',
-    format: 'COOLDOWN',
-    scheme: '1 round · 45s each',
-    rounds: 1,
-    workSec: 45,
-    restSec: 0,
-    exercises: cool,
-    note: 'Bring the breath down. Done quietly.',
-  });
-
   const workout: Workout = {
     id: `${dateKey}-${dayType}-${seed.toString(36)}`,
     dateKey,
     dayType,
     title: DAY_LABEL[dayType],
     name: workoutName(seed),
+    about: [],
     blocks,
     totalSec: 0,
     seed,
   };
   workout.totalSec = timelineDuration(buildTimeline(workout));
+  workout.about = aboutFor(workout);
   return workout;
 }

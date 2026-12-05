@@ -9,6 +9,7 @@ import { CloseIcon, NextIcon, PauseIcon, PlayIcon, PrevIcon } from '@/components
 import { TimerRing } from '@/components/timer-ring';
 import { Button, Row, T } from '@/components/ui';
 import { getExercise } from '@/data/exercises';
+import { videoFor } from '@/data/videos';
 import {
   advance,
   back,
@@ -153,7 +154,8 @@ function Player() {
         </View>
 
         {/* Movement */}
-        {showId && <ExerciseVideo exerciseId={showId} style={{ maxHeight: height * 0.28 }} />}
+        {/* Only show the film once a real video exists for this movement. */}
+        {showId && videoFor(showId) ? <ExerciseVideo exerciseId={showId} style={{ maxHeight: height * 0.28 }} /> : null}
 
         {amrap ? (
           <View style={{ gap: 2 }}>
