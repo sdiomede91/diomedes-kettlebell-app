@@ -86,6 +86,13 @@ function Player() {
   const total = useMemo(() => timelineDuration(phases), [phases]);
 
   const [state, setState] = useState<TimerState>(() => startTimer(Date.now()));
+  // Real time spent (self-paced sets make the plan's estimate inexact). Pauses don't count.
+  const [startedAt] = useState(() => Date.now());
+  const pausedMs = useRef(0);
+  const realSec = (s: TimerState, t: number) => {
+    const pausedNow = s.pausedAt !== null ? t - s.pausedAt : 0;
+    return Math.max(0, Math.round((t - startedAt - pausedMs.current - pausedNow) / 1000));
+  };
   const [now, setNow] = useState(() => Date.now());
   const [confirmExit, setConfirmExit] = useState(false);
 
@@ -131,7 +138,7 @@ function Player() {
   useEffect(() => {
     if (!state.done) return;
     cue("done");
-    finish(elapsedSec(state, phases, Date.now()));
+    finish(realSec(state, Date.now()));
     router.replace("/complete");
   }, [state.done]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -336,13 +343,15 @@ function Player() {
             <RoundButton
               big
               label={paused ? "Resume" : "Pause"}
-              onPress={() =>
-                setState((s) =>
-                  s.pausedAt === null
-                    ? pause(s, Date.now())
-                    : resume(s, Date.now()),
-                )
-              }
+              onPress={() => {
+                const t = Date.now();
+                if (state.pausedAt === null) {
+                  setState((s) => pause(s, t));
+                } else {
+                  pausedMs.current += t - state.pausedAt;
+                  setState((s) => resume(s, t));
+                }
+              }}
             >
               {paused ? (
                 <PlayIcon color={p.onPrimary} size={30} />
@@ -388,7 +397,7 @@ function Player() {
             <Button
               title="Finish & log"
               onPress={() => {
-                finish(elapsedSec(state, phases, Date.now()));
+                finish(realSec(state, Date.now()));
                 router.replace("/complete");
               }}
             />
