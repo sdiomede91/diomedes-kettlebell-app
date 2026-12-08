@@ -29,8 +29,8 @@ export default function Home() {
   const markPreviewed = useStore((s) => s.markPreviewed);
   const hydrated = useHydrated();
   const [preview, setPreview] = useState(false);
-  /** Another day's workout being looked at (tomorrow, or a tap on the week). */
-  const [peek, setPeek] = useState<string | null>(null);
+  /** Open the workout screen on another day (tomorrow, or a tap on the week). */
+  const openDay = (date: string) => router.push({ pathname: '/workout', params: { date } });
   const tomorrow = addDays(today, 1);
 
   // The preview opens by itself the first time the app is opened each day.
@@ -99,9 +99,9 @@ export default function Home() {
         </View>
       )}
 
-      <TomorrowRow date={tomorrow} onPress={() => setPeek(tomorrow)} />
+      <TomorrowRow date={tomorrow} onPress={() => openDay(tomorrow)} />
 
-      <WeekStrip today={today} onDay={(k) => (k === today ? setPreview(true) : setPeek(k))} />
+      <WeekStrip today={today} onDay={openDay} />
 
       {/* Categories */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm }}>
@@ -146,7 +146,6 @@ export default function Home() {
           scheduled={scheduled}
         />
       )}
-      {peek ? <DayPeek date={peek} today={today} onClose={() => setPeek(null)} /> : null}
     </Screen>
   );
 }
@@ -171,14 +170,6 @@ function HeroButton({ title, onPress, filled }: { title: string; onPress: () => 
   );
 }
 
-/** This week at a glance: one dot per day, filled when trained. */
-function dayName(date: string, today: string) {
-  const weekday = fromDateKey(date).toLocaleDateString(undefined, { weekday: 'long' });
-  if (date === addDays(today, 1)) return `Tomorrow · ${weekday}`;
-  if (date < today) return `${weekday} · past`;
-  return weekday;
-}
-
 /** "Tomorrow: Tetraktys · Full Body · 24 min ›" — tap to see it. */
 function TomorrowRow({ date, onPress }: { date: string; onPress: () => void }) {
   const p = usePalette();
@@ -187,7 +178,6 @@ function TomorrowRow({ date, onPress }: { date: string; onPress: () => void }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={workout ? `Tomorrow: ${workout.name}` : 'Tomorrow: rest'}
-      disabled={!workout}
       onPress={onPress}
       style={({ pressed }) => ({
         flexDirection: 'row',
@@ -204,18 +194,12 @@ function TomorrowRow({ date, onPress }: { date: string; onPress: () => void }) {
       <T numberOfLines={1} style={{ flex: 1, fontFamily: Font.semibold, fontSize: 15 }}>
         {workout ? `${workout.name} · ${DAY_LABEL[workout.dayType]} · ${Math.round(workout.totalSec / 60)} min` : DAY_LABEL[day]}
       </T>
-      {workout ? <T style={{ fontSize: 18, color: p.textMuted }}>›</T> : null}
+      <T style={{ fontSize: 18, color: p.textMuted }}>›</T>
     </Pressable>
   );
 }
 
-/** Read-only Workout Info for another day. */
-function DayPeek({ date, today, onClose }: { date: string; today: string; onClose: () => void }) {
-  const { workout, config } = useWorkout('today', date);
-  if (!workout) return null;
-  return <PreviewSheet visible onClose={onClose} workout={workout} config={config} dayLabel={dayName(date, today)} />;
-}
-
+/** This week at a glance: one dot per day, filled when trained. Tap a day to see it. */
 function WeekStrip({ today, onDay }: { today: string; onDay: (date: string) => void }) {
   const p = usePalette();
   const rotation = useStore((s) => s.settings.rotation);

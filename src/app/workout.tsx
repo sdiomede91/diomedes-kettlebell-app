@@ -1,181 +1,359 @@
-import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronIcon, ShuffleIcon, SwapIcon } from '@/components/icons';
 import { LoadSheet } from '@/components/load-sheet';
 import { PreviewSheet } from '@/components/preview-sheet';
-import { SelectSheet, UnitToggle } from '@/components/sheet';
+import { SelectSheet } from '@/components/sheet';
 import { SwapSheet } from '@/components/swap-sheet';
 import { Button, Row, T } from '@/components/ui';
 import { getExercise } from '@/data/exercises';
-import { applyConfig, formatLoad, slotKey, slotRepsLabel, swapSlot } from '@/engine/config';
-import { DAY_LABEL, type Block } from '@/engine/types';
+import { applyConfig, formatLoad, slotKey, slotRepsLabel, swapSlot, type WorkoutConfig } from '@/engine/config';
+import { fromDateKey, todayKey } from '@/engine/date';
+import { DAY_LABEL, type Block, type Workout } from '@/engine/types';
+import { daysAround } from '@/lib/days';
 import { isWorkoutKind, kindLabel, useWorkout, type WorkoutKind } from '@/lib/use-today';
 import { useActive, useStore } from '@/store';
-import { Font, Radius, Space, usePalette } from '@/theme';
+import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
 
 const REP_OPTIONS: (number | null)[] = [null, ...Array.from({ length: 30 }, (_, i) => i + 1)];
+const DAY_W = 76;
+const DAY_GAP = 10;
 
 type Open = { kind: 'reps' | 'load' | 'swap'; block: Block; exerciseId: string } | null;
 
-export default function WorkoutSetup() {
-  const params = useLocalSearchParams<{ kind?: string }>();
+function isDateKey(v: unknown): v is string {
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
+/** The workout screen: a strip of days, then one section at a time. */
+export default function WorkoutScreen() {
+  const params = useLocalSearchParams<{ kind?: string; date?: string }>();
   const kind: WorkoutKind = isWorkoutKind(params.kind) ? params.kind : 'today';
-  const t = useWorkout(kind);
-  if (!t.workout) return <Redirect href="/" />;
-  return <Setup kind={kind} />;
+  const today = todayKey();
+  // Only the daily workout moves between days; Quick and body-part workouts are for now.
+  const date = kind === 'today' && isDateKey(params.date) ? params.date : today;
+  return <Setup key={date} kind={kind} date={date} today={today} />;
 }
 
-function schemeLine(b: Block) {
-  if (b.format === 'EMOM') return b.scheme.toUpperCase();
-  if (b.format === 'AMRAP') return b.scheme.toUpperCase();
-  const rounds = `${b.rounds} ${b.rounds === 1 ? 'ROUND' : 'ROUNDS'}`;
-  return `${rounds} · ${b.workSec}s on${b.restSec ? ` / ${b.restSec}s off` : ''}`;
-}
-
-function Setup({ kind }: { kind: WorkoutKind }) {
+function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: string }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { workout: w, config, flexed, scheduled, day, shuffleKey, programmed } = useWorkout(kind);
-  const workout = w!;
-  const settings = useStore((s) => s.settings);
-  const update = useStore((s) => s.updateSettings);
-  const setSlot = useStore((s) => s.setSlot);
+  const { workout, config, flexed, scheduled, day, shuffleKey, programmed } = useWorkout(kind, date);
   const resetConfig = useStore((s) => s.resetConfig);
   const reshuffle = useStore((s) => s.reshuffle);
   const begin = useActive((s) => s.begin);
-  const [open, setOpen] = useState<Open>(null);
   const [preview, setPreview] = useState(false);
-  const unit = settings.unit;
-  const owned = settings.bells[unit];
-  const sessions = useStore((s) => s.sessions);
 
+  const isToday = date === today;
+  const weekday = fromDateKey(date).toLocaleDateString(undefined, { weekday: 'long' });
   const start = () => {
+    if (!workout) return;
     begin(applyConfig(workout, config), { scheduled, flexed });
     router.push('/session');
   };
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  return (
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + Space.sm, paddingBottom: 130 }}>
+        <View style={{ maxWidth: 640, width: '100%', alignSelf: 'center' }}>
+          {/* Breadcrumb */}
+          <Pressable accessibilityRole="button" accessibilityLabel="Back to Home" onPress={back} hitSlop={10} style={{ paddingHorizontal: Space.md, paddingBottom: Space.md, alignSelf: 'flex-start' }}>
+            <Row gap={6}>
+              <T style={{ fontFamily: Font.medium, fontSize: 22, color: p.textMuted, marginTop: -2 }}>‹</T>
+              <T style={{ fontFamily: Font.medium, fontSize: 16, color: p.textMuted }}>Home</T>
+              <T style={{ fontFamily: Font.medium, fontSize: 16, color: p.border }}>/</T>
+              <T style={{ fontFamily: Font.display, fontSize: 18, letterSpacing: 1 }}>{kind === 'today' ? 'Workout' : kindLabel(kind, day)}</T>
+            </Row>
+          </Pressable>
+
+          {kind === 'today' ? <DayStrip today={today} selected={date} /> : null}
+
+          <View style={{ paddingHorizontal: Space.md, paddingTop: Space.lg, gap: Space.md }}>
+            {workout ? (
+              <>
+                <Header
+                  workout={workout}
+                  onInfo={() => setPreview(true)}
+                  onShuffle={!programmed && date >= today ? () => reshuffle(shuffleKey) : undefined}
+                  onReset={() => resetConfig(workout.id)}
+                />
+                <Sections key={workout.id} workout={workout} config={config} />
+              </>
+            ) : (
+              <View style={{ paddingVertical: Space.xxl, alignItems: 'center', gap: Space.sm }}>
+                <T variant="display" style={{ fontSize: 30 }}>
+                  Rest
+                </T>
+                <T variant="muted" style={{ textAlign: 'center', maxWidth: 280 }}>
+                  Recover, walk, sleep. Want to move anyway? Use Quick or Workouts from Home.
+                </T>
+              </View>
+            )}
+          </View>
+        </View>
+      </ScrollView>
+
+      {workout ? (
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: insets.bottom + Space.md, backgroundColor: p.bg }}>
+          <Button
+            title={isToday ? '▶  Begin' : date > today ? `Opens ${weekday}` : `${weekday} · past`}
+            disabled={!isToday}
+            onPress={start}
+            style={{ maxWidth: 608, width: '100%', alignSelf: 'center' }}
+          />
+        </View>
+      ) : null}
+
+      {workout ? <PreviewSheet visible={preview} onClose={() => setPreview(false)} workout={workout} config={config} dayLabel={isToday ? undefined : weekday} /> : null}
+    </View>
+  );
+}
+
+/** Yesterday through a week ahead. Tap a day to see its workout. */
+function DayStrip({ today, selected }: { today: string; selected: string }) {
+  const p = usePalette();
+  const rotation = useStore((s) => s.settings.rotation);
+  const flexOverrides = useStore((s) => s.flexOverrides);
+  const days = daysAround(today, rotation, flexOverrides);
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      // Open with yesterday peeking in from the left.
+      contentOffset={{ x: DAY_W * 0.55, y: 0 }}
+      contentContainerStyle={{ paddingHorizontal: Space.md, gap: DAY_GAP }}>
+      {days.map((d) => {
+        const sel = d.date === selected;
+        const rest = d.type === 'rest';
+        const bg = rest ? p.surfaceAlt : dayColor(d.type, p);
+        const fg = rest ? p.textMuted : p.bg;
+        return (
+          <Pressable
+            key={d.date}
+            accessibilityRole="button"
+            accessibilityState={{ selected: sel }}
+            accessibilityLabel={`${d.weekday} ${d.dayOfMonth}, ${d.label}`}
+            onPress={() => router.setParams({ date: d.date })}
+            style={{ alignItems: 'center', gap: 6 }}>
+            <View
+              style={{
+                width: DAY_W,
+                height: 84,
+                borderRadius: Radius.lg,
+                backgroundColor: bg,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: d.date < today && !sel ? 0.55 : 1,
+              }}>
+              <T style={{ fontFamily: Font.semibold, fontSize: 12, letterSpacing: 1, color: fg }}>{d.weekday}</T>
+              <T style={{ fontFamily: Font.display, fontSize: 24, lineHeight: 30, color: fg }}>{d.dayOfMonth}</T>
+              <T numberOfLines={1} style={{ fontFamily: Font.medium, fontSize: 11, color: fg, opacity: 0.85 }}>
+                {d.label}
+              </T>
+            </View>
+            <View style={{ width: 28, height: 3, borderRadius: 2, backgroundColor: sel ? p.text : 'transparent' }} />
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+function Header({ workout, onInfo, onShuffle, onReset }: { workout: Workout; onInfo: () => void; onShuffle?: () => void; onReset: () => void }) {
+  const p = usePalette();
+  return (
+    <View style={{ gap: Space.sm, paddingBottom: Space.md, borderBottomWidth: 1, borderBottomColor: p.border }}>
+      <T variant="display" style={{ fontSize: 34, lineHeight: 42 }}>
+        {workout.name}
+      </T>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T variant="muted">
+          {DAY_LABEL[workout.dayType]} · {Math.round(workout.totalSec / 60)} min
+        </T>
+        <Row gap={Space.sm}>
+          <IconBtn label="Workout info" onPress={onInfo}>
+            <T style={{ fontFamily: Font.semibold, fontSize: 15, color: p.text }}>i</T>
+          </IconBtn>
+          {onShuffle ? (
+            <IconBtn label="Reshuffle" onPress={onShuffle}>
+              <ShuffleIcon size={16} color={p.text} />
+            </IconBtn>
+          ) : null}
+          <IconBtn label="Reset changes" onPress={onReset}>
+            <T style={{ fontFamily: Font.semibold, fontSize: 16, color: p.text }}>↺</T>
+          </IconBtn>
+        </Row>
+      </Row>
+    </View>
+  );
+}
+
+function sectionTag(b: Block) {
+  if (b.format === 'EMOM') return { kind: 'EMOM', right: `${b.rounds} MIN` };
+  if (b.format === 'AMRAP') return { kind: 'AMRAP', right: `${Math.round(b.workSec / 60)} MIN` };
+  return { kind: 'CIRCUIT', right: `${b.rounds} ${b.rounds === 1 ? 'ROUND' : 'ROUNDS'}` };
+}
+
+function sectionSummary(b: Block) {
+  const n = b.exercises.length;
+  if (b.format === 'EMOM') return n > 1 ? `${n} movements · one each minute` : 'Every minute on the minute';
+  if (b.format === 'AMRAP') return `As many rounds as possible · ${n} movements`;
+  return `${b.rounds} ${b.rounds === 1 ? 'round' : 'rounds'} · ${b.workSec}s on${b.restSec ? ` / ${b.restSec}s off` : ''}`;
+}
+
+/** One section per page: swipe, tap the arrows, or tap a dot. */
+function Sections({ workout, config }: { workout: Workout; config: WorkoutConfig }) {
+  const p = usePalette();
+  const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
+  const pager = useRef<ScrollViewInstance>(null);
+  const count = workout.blocks.length;
+  const go = (i: number) => {
+    const n = Math.max(0, Math.min(count - 1, i));
+    setPage(n);
+    pager.current?.scrollTo({ x: n * width, animated: true });
+  };
+
+  return (
+    <View style={{ gap: Space.md }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {count > 1 ? (
+        <Row style={{ justifyContent: 'space-between', paddingVertical: Space.sm }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Previous section" disabled={page === 0} onPress={() => go(page - 1)} hitSlop={12} style={{ opacity: page === 0 ? 0.25 : 1, transform: [{ scaleX: -1 }] }}>
+            <ChevronIcon size={24} color={p.text} />
+          </Pressable>
+          <Row gap={8}>
+            {workout.blocks.map((b, i) => (
+              <Pressable key={b.id} accessibilityRole="button" accessibilityLabel={`Section ${i + 1}: ${b.title}`} onPress={() => go(i)} hitSlop={6}>
+                <View style={{ width: i === page ? 30 : 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: p.text, backgroundColor: i === page ? p.text : 'transparent' }} />
+              </Pressable>
+            ))}
+          </Row>
+          <Pressable accessibilityRole="button" accessibilityLabel="Next section" disabled={page === count - 1} onPress={() => go(page + 1)} hitSlop={12} style={{ opacity: page === count - 1 ? 0.25 : 1 }}>
+            <ChevronIcon size={24} color={p.text} />
+          </Pressable>
+        </Row>
+      ) : null}
+
+      {width > 0 ? (
+        <ScrollView
+          ref={pager}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={32}
+          onScroll={(e) => {
+            const i = Math.round(e.nativeEvent.contentOffset.x / width);
+            if (i !== page && i >= 0 && i < count) setPage(i);
+          }}>
+          {workout.blocks.map((b, i) => (
+            <View key={b.id} style={{ width }}>
+              <SectionCard workout={workout} block={b} index={i} config={config} />
+            </View>
+          ))}
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+}
+
+function SectionCard({ workout, block: b, index, config }: { workout: Workout; block: Block; index: number; config: WorkoutConfig }) {
+  const p = usePalette();
+  const settings = useStore((s) => s.settings);
+  const update = useStore((s) => s.updateSettings);
+  const setSlot = useStore((s) => s.setSlot);
+  const sessions = useStore((s) => s.sessions);
+  const [open, setOpen] = useState<Open>(null);
+  const unit = settings.unit;
+  const owned = settings.bells[unit];
+  const ctx = { sessions, unit, bells: owned };
+  const tag = sectionTag(b);
 
   const openKey = open ? slotKey(open.block.id, open.exerciseId) : '';
   const openSlot = open ? config[openKey] : undefined;
   const openOriginal = open ? getExercise(open.exerciseId) : undefined;
   const openEx = openSlot?.exerciseId ? (getExercise(openSlot.exerciseId) ?? openOriginal) : openOriginal;
   const save = (slot: NonNullable<typeof openSlot>) => setSlot(workout.id, workout.dateKey, openKey, slot);
-  // Movement numbers run across blocks: 1, 2, 3 …
-  const firstNumber = workout.blocks.map((_, i) => workout.blocks.slice(0, i).reduce((a, b) => a + b.exercises.length, 1));
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + Space.sm, paddingBottom: 120, paddingHorizontal: Space.md, gap: Space.md, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
-        {/* Header */}
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Pressable accessibilityLabel="Back" accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={12} style={{ transform: [{ scaleX: -1 }] }}>
-            <ChevronIcon size={26} color={p.text} />
-          </Pressable>
-          <T variant="label">Set up · {kindLabel(kind, day)}</T>
-          <UnitToggle unit={unit} onChange={(u) => update({ unit: u })} />
-        </Row>
-
-        <View style={{ gap: 6 }}>
-          <T variant="display" style={{ fontSize: 30, lineHeight: 38 }}>
-            {workout.name}
+    <View style={{ borderWidth: 1, borderColor: p.border, borderRadius: Radius.lg, paddingHorizontal: Space.md, paddingTop: Space.md, paddingBottom: Space.sm }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View style={{ backgroundColor: p.surfaceAlt, borderRadius: Radius.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
+          <T variant="label" style={{ color: p.text }}>
+            #{index + 1} | {b.title}
           </T>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <T variant="muted">
-              {DAY_LABEL[workout.dayType]} · {Math.round(workout.totalSec / 60)} min
-            </T>
-            <Row gap={Space.sm}>
-              <IconBtn label="Workout info" onPress={() => setPreview(true)}>
-                <T style={{ fontFamily: Font.semibold, fontSize: 15, color: p.text }}>i</T>
-              </IconBtn>
-              {programmed ? null : (
-                <IconBtn label="Reshuffle" onPress={() => reshuffle(shuffleKey)}>
-                  <ShuffleIcon size={16} color={p.text} />
-                </IconBtn>
-              )}
-              <IconBtn label="Reset changes" onPress={() => resetConfig(workout.id)}>
-                <T style={{ fontFamily: Font.semibold, fontSize: 16, color: p.text }}>↺</T>
-              </IconBtn>
-            </Row>
-          </Row>
         </View>
+        <T variant="label">
+          {tag.kind} · {tag.right}
+        </T>
+      </Row>
+      <View style={{ height: 1, backgroundColor: p.border, marginTop: Space.md }} />
+      <T variant="label" style={{ textAlign: 'center', paddingVertical: Space.md }}>
+        {sectionSummary(b)}
+      </T>
 
-        {workout.blocks.map((b, bi) => {
-          return (
-            <View key={b.id} style={{ borderWidth: 1, borderColor: p.border, borderRadius: Radius.lg, backgroundColor: p.surface, paddingHorizontal: Space.md, paddingTop: 12, paddingBottom: 4 }}>
-              <T variant="label">
-                {b.title} · {schemeLine(b)}
-              </T>
-              {b.exercises.map((e, ei) => {
-                const original = getExercise(e.exerciseId);
-                const c = config[slotKey(b.id, e.exerciseId)];
-                if (!original || !c) return null;
-                const ex = (c.exerciseId && getExercise(c.exerciseId)) || original;
-                const swapped = ex.id !== original.id;
-                const n = firstNumber[bi] + ei;
-                const ld = formatLoad(c.load, unit, settings.bodyweight);
-                const ctx = { sessions, unit, bells: owned };
-                return (
-                  <View key={e.exerciseId} style={{ gap: 10, paddingVertical: 12, borderTopWidth: ei === 0 ? 0 : 1, borderTopColor: p.border }}>
-                    <Row style={{ alignItems: 'flex-start' }}>
-                      <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: p.border, alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
-                        <T style={{ fontFamily: Font.semibold, fontSize: 12, color: p.textMuted }}>{n}</T>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Link href={{ pathname: '/catalog/[id]', params: { id: ex.id } }} asChild>
-                          <Pressable>
-                            <T style={{ fontFamily: Font.semibold, fontSize: 16 }}>{ex.name}</T>
-                          </Pressable>
-                        </Link>
-                        {swapped ? (
-                          <Row gap={6}>
-                            <T variant="small">was {original.name}</T>
-                            <Pressable
-                              accessibilityRole="button"
-                              accessibilityLabel={`Undo swap, back to ${original.name}`}
-                              hitSlop={8}
-                              onPress={() => setSlot(workout.id, workout.dateKey, slotKey(b.id, e.exerciseId), swapSlot(c, e, original, ctx))}>
-                              <T variant="small" color={p.accent}>
-                                · undo
-                              </T>
-                            </Pressable>
-                          </Row>
-                        ) : null}
-                      </View>
+      {b.exercises.map((e, ei) => {
+        const original = getExercise(e.exerciseId);
+        const c = config[slotKey(b.id, e.exerciseId)];
+        if (!original || !c) return null;
+        const ex = (c.exerciseId && getExercise(c.exerciseId)) || original;
+        const swapped = ex.id !== original.id;
+        const ld = formatLoad(c.load, unit, settings.bodyweight);
+        const last = ei === b.exercises.length - 1;
+        return (
+          <View key={`${e.exerciseId}-${ei}`} style={{ flexDirection: 'row', gap: Space.md }}>
+            {/* Number and the dashed line joining the movements */}
+            <View style={{ alignItems: 'center', width: 30 }}>
+              <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: p.primary, alignItems: 'center', justifyContent: 'center' }}>
+                <T style={{ fontFamily: Font.semibold, fontSize: 14, color: p.onPrimary }}>{ei + 1}</T>
+              </View>
+              {last ? null : <View style={{ flex: 1, width: 0, borderLeftWidth: 1.5, borderStyle: 'dashed', borderColor: p.border, marginVertical: 4 }} />}
+            </View>
+
+            <View style={{ flex: 1, gap: Space.sm, paddingBottom: last ? Space.md : Space.xl }}>
+              <Row style={{ alignItems: 'flex-start' }}>
+                <View style={{ flex: 1, minHeight: 30, justifyContent: 'center' }}>
+                  <Link href={{ pathname: '/catalog/[id]', params: { id: ex.id } }} asChild>
+                    <Pressable>
+                      <T style={{ fontFamily: Font.display, fontSize: 20, lineHeight: 26 }}>{ex.name}</T>
+                    </Pressable>
+                  </Link>
+                  {swapped ? (
+                    <Row gap={6}>
+                      <T variant="small">was {original.name}</T>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Swap ${ex.name}`}
-                        onPress={() => setOpen({ kind: 'swap', block: b, exerciseId: e.exerciseId })}
-                        hitSlop={6}
-                        style={({ pressed }) => ({
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 5,
-                          paddingVertical: 4,
-                          paddingHorizontal: 8,
-                          borderRadius: Radius.pill,
-                          backgroundColor: pressed ? p.surfaceAlt : 'transparent',
-                        })}>
-                        <SwapIcon size={14} color={p.accent} />
-                        <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.accent }}>Swap</T>
+                        accessibilityLabel={`Undo swap, back to ${original.name}`}
+                        hitSlop={8}
+                        onPress={() => setSlot(workout.id, workout.dateKey, slotKey(b.id, e.exerciseId), swapSlot(c, e, original, ctx))}>
+                        <T variant="small" color={p.accent}>
+                          · undo
+                        </T>
                       </Pressable>
                     </Row>
-                    <Row gap={Space.sm} style={{ paddingLeft: 34 }}>
-                      <Field label="Reps" main={slotRepsLabel(c, e)} onPress={() => setOpen({ kind: 'reps', block: b, exerciseId: e.exerciseId })} />
-                      <Field label="Load" main={ld.main} onPress={() => setOpen({ kind: 'load', block: b, exerciseId: e.exerciseId })} />
-                    </Row>
-                  </View>
-                );
-              })}
+                  ) : null}
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Swap ${ex.name}`}
+                  onPress={() => setOpen({ kind: 'swap', block: b, exerciseId: e.exerciseId })}
+                  hitSlop={8}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingLeft: 8, opacity: pressed ? 0.6 : 1 })}>
+                  <SwapIcon size={14} color={p.accent} />
+                  <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.accent }}>Swap</T>
+                </Pressable>
+              </Row>
+              <Row gap={Space.sm} style={{ alignItems: 'flex-start' }}>
+                <Field label={b.format === 'INTERVAL' ? 'Reps / round' : 'Reps'} main={slotRepsLabel(c, e)} onPress={() => setOpen({ kind: 'reps', block: b, exerciseId: e.exerciseId })} />
+                <Field label="Load" main={ld.main} sub={ld.sub} onPress={() => setOpen({ kind: 'load', block: b, exerciseId: e.exerciseId })} />
+              </Row>
             </View>
-          );
-        })}
-      </ScrollView>
-
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: insets.bottom + Space.md, backgroundColor: p.bg, borderTopWidth: 1, borderTopColor: p.border }}>
-        <Button title="▶  Begin" onPress={start} style={{ maxWidth: 608, width: '100%', alignSelf: 'center' }} />
-      </View>
+          </View>
+        );
+      })}
 
       {open && openSlot && openEx && open.kind === 'reps' && (
         <SelectSheet
@@ -203,9 +381,9 @@ function Setup({ kind }: { kind: WorkoutKind }) {
           original={openOriginal}
           current={openEx}
           context={open.block.title}
-          onPick={(ex) => {
-            const be = open.block.exercises.find((x) => x.exerciseId === open.exerciseId)!;
-            save(swapSlot(openSlot, be, ex, { sessions, unit, bells: owned }));
+          onPick={(x) => {
+            const be = open.block.exercises.find((y) => y.exerciseId === open.exerciseId)!;
+            save(swapSlot(openSlot, be, x, ctx));
           }}
         />
       )}
@@ -223,48 +401,46 @@ function Setup({ kind }: { kind: WorkoutKind }) {
           bodyweight={settings.bodyweight}
         />
       )}
-      <PreviewSheet
-        visible={preview}
-        onClose={() => setPreview(false)}
-        onSetUp={() => setPreview(false)}
-        workout={workout}
-        config={config}
-        flexed={flexed}
-        scheduled={scheduled}
-      />
     </View>
   );
 }
 
-function Field({ label, main, onPress }: { label: string; main: string; onPress: () => void }) {
+function Field({ label, main, sub, onPress }: { label: string; main: string; sub?: string; onPress: () => void }) {
   const p = usePalette();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${main}`}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flex: 1,
-        height: 44,
-        borderWidth: 1,
-        borderColor: p.border,
-        borderRadius: Radius.md,
-        paddingHorizontal: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        backgroundColor: pressed ? p.surfaceAlt : p.bg,
-      })}>
+    <View style={{ flex: 1, gap: 6 }}>
       <T variant="label" style={{ fontSize: 10 }}>
         {label}
       </T>
-      <T numberOfLines={1} style={{ flex: 1, fontFamily: Font.semibold, fontSize: 15 }}>
-        {main}
-      </T>
-      <View style={{ transform: [{ rotate: '90deg' }] }}>
-        <ChevronIcon size={14} color={p.textMuted} />
-      </View>
-    </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${main}`}
+        onPress={onPress}
+        style={({ pressed }) => ({
+          height: 56,
+          borderWidth: 1,
+          borderColor: p.border,
+          borderRadius: Radius.md,
+          paddingHorizontal: 14,
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: pressed ? p.surfaceAlt : 'transparent',
+        })}>
+        <View style={{ flex: 1 }}>
+          <T numberOfLines={1} style={{ fontFamily: Font.display, fontSize: 19 }}>
+            {main}
+          </T>
+          {sub ? (
+            <T variant="small" numberOfLines={1}>
+              {sub}
+            </T>
+          ) : null}
+        </View>
+        <View style={{ transform: [{ rotate: '90deg' }] }}>
+          <ChevronIcon size={14} color={p.textMuted} />
+        </View>
+      </Pressable>
+    </View>
   );
 }
 
@@ -276,7 +452,7 @@ function IconBtn({ children, onPress, label }: { children: React.ReactNode; onPr
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => ({ width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: p.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+      style={({ pressed }) => ({ width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: p.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
       {children}
     </Pressable>
   );
