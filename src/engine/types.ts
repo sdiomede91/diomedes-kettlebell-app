@@ -8,7 +8,8 @@ export type TrainingDayType = Exclude<DayType, 'rest'>;
 export type Rotation = [DayType, DayType, DayType, DayType, DayType, DayType, DayType];
 export type SessionLength = 15 | 20 | 30 | 45;
 
-export type BlockFormat = 'WARMUP' | 'EMOM' | 'INTERVAL' | 'AMRAP' | 'COOLDOWN';
+/** SETS = self-paced strength: do the reps, tap done, rest between rounds. */
+export type BlockFormat = 'WARMUP' | 'EMOM' | 'INTERVAL' | 'AMRAP' | 'COOLDOWN' | 'SETS';
 
 export type BlockExercise = {
   exerciseId: string;
@@ -29,6 +30,10 @@ export type Block = {
   restSec: number;
   exercises: BlockExercise[];
   note?: string;
+  /** Target effort, e.g. "7–8" (RPE 10 = nothing left). */
+  rpe?: string;
+  /** Rest guidance for self-paced sets, e.g. "1–2 min between rounds". */
+  rest?: string;
 };
 
 export type Workout = {

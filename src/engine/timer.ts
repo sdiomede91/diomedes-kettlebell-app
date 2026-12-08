@@ -24,6 +24,10 @@ export type Phase = {
   load?: Load;
   /** Unilateral interval work: cue to switch sides at the halfway mark. */
   switchSides?: boolean;
+  /** Self-paced set: waits for "Set done". durationSec is only an estimate for the total time. */
+  open?: boolean;
+  /** Target effort for the block, e.g. "7–8". */
+  rpe?: string;
   label: string;
 };
 
@@ -32,7 +36,7 @@ export const READY_SEC = 10;
 export function buildTimeline(workout: Workout, unilateralIds: Set<string> = new Set()): Phase[] {
   const phases: Phase[] = [];
   workout.blocks.forEach((b, blockIndex) => {
-    const base = { blockIndex, blockTitle: b.title };
+    const base = { blockIndex, blockTitle: b.title, rpe: b.rpe };
     phases.push({
       ...base,
       kind: 'ready',
@@ -70,6 +74,37 @@ export function buildTimeline(workout: Workout, unilateralIds: Set<string> = new
           load: ex.load,
           label: `Minute ${m + 1} of ${b.rounds}`,
         });
+      }
+      return;
+    }
+
+    if (b.format === 'SETS') {
+      for (let r = 0; r < b.rounds; r++) {
+        b.exercises.forEach((ex) => {
+          phases.push({
+            ...base,
+            kind: 'work',
+            durationSec: b.workSec,
+            open: true,
+            round: r + 1,
+            totalRounds: b.rounds,
+            exerciseIds: [ex.exerciseId],
+            reps: ex.reps,
+            load: ex.load,
+            label: `Set ${r + 1} of ${b.rounds}`,
+          });
+        });
+        if (r < b.rounds - 1 && b.restSec > 0) {
+          phases.push({
+            ...base,
+            kind: 'rest',
+            durationSec: b.restSec,
+            round: r + 1,
+            totalRounds: b.rounds,
+            exerciseIds: [],
+            label: b.rest ? `Rest ${b.rest.replace(/ between rounds$/, '')}` : 'Rest',
+          });
+        }
       }
       return;
     }
@@ -133,7 +168,8 @@ export function advance(s: TimerState, phases: Phase[], now: number): TimerState
   if (s.done) return s;
   const t = effectiveNow(s, now);
   let { index, phaseStartedAt } = s;
-  while (index < phases.length && t - phaseStartedAt >= phases[index].durationSec * 1000) {
+  // Open (self-paced) phases never time out: they wait for skip().
+  while (index < phases.length && !phases[index].open && t - phaseStartedAt >= phases[index].durationSec * 1000) {
     phaseStartedAt += phases[index].durationSec * 1000;
     index++;
   }
@@ -145,7 +181,13 @@ export function advance(s: TimerState, phases: Phase[], now: number): TimerState
 export function remainingMs(s: TimerState, phases: Phase[], now: number): number {
   if (s.done) return 0;
   const p = phases[s.index];
+  if (p.open) return 0;
   return Math.max(0, p.durationSec * 1000 - (effectiveNow(s, now) - s.phaseStartedAt));
+}
+
+/** Time spent in the current phase (the count-up clock for self-paced sets). */
+export function phaseElapsedMs(s: TimerState, now: number): number {
+  return Math.max(0, effectiveNow(s, now) - s.phaseStartedAt);
 }
 
 export function pause(s: TimerState, now: number): TimerState {

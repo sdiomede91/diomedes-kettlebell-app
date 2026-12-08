@@ -47,15 +47,15 @@ describe('generateWorkout', () => {
       ids.forEach((id) => expect(EXERCISE_BY_ID[id].level).toBe('base'));
     }
     const w = generateWorkout(base);
-    const main = w.blocks.filter((b) => b.format === 'EMOM' || b.format === 'INTERVAL').flatMap((b) => b.exercises.map((e) => e.exerciseId));
+    const main = w.blocks.filter((b) => b.format === 'SETS' || b.format === 'EMOM').flatMap((b) => b.exercises.map((e) => e.exerciseId));
     expect(new Set(main).size).toBe(main.length);
   });
 
   it('upper days favour upper-body movements in the strength block', () => {
     for (let i = 0; i < 20; i++) {
       const w = generateWorkout({ ...base, dateKey: addDays(MON, i) });
-      const emom = w.blocks.find((b) => b.format === 'EMOM')!;
-      emom.exercises.forEach((e) => expect(EXERCISE_BY_ID[e.exerciseId].focus).toContain('upper'));
+      const strength = w.blocks.find((b) => b.format === 'SETS')!;
+      strength.exercises.forEach((e) => expect(EXERCISE_BY_ID[e.exerciseId].focus).toContain('upper'));
     }
   });
 
@@ -69,7 +69,8 @@ describe('generateWorkout', () => {
 });
 
 describe('timer', () => {
-  const w = generateWorkout({ dateKey: MON, dayType: 'full', minutes: 20, maxLevel: 'intermediate' });
+  // A fully timed workout (no self-paced sets).
+  const w = generateWorkout({ dateKey: MON, dayType: 'mobility', minutes: 20, maxLevel: 'intermediate' });
   const phases = buildTimeline(w);
   const T0 = 1_000_000;
 
@@ -108,6 +109,41 @@ describe('timer', () => {
     const s = advance(startTimer(T0), phases, T0 + total * 1000 + 1);
     expect(s.done).toBe(true);
     expect(elapsedSec(s, phases, T0 + total * 1000 + 1)).toBe(total);
+  });
+});
+
+describe('training days: strength sets, then an EMOM, then a finisher', () => {
+  it.each([15, 20, 30, 45] as const)('%i minutes', (minutes) => {
+    for (const dayType of ['upper', 'lower', 'full'] as const) {
+      const w = generateWorkout({ dateKey: MON, dayType, minutes, maxLevel: 'intermediate' });
+      const [strength, cond, fin] = w.blocks;
+      expect(strength).toMatchObject({ format: 'SETS', rpe: '7–8', rest: '1–2 min between rounds' });
+      expect(strength.exercises).toHaveLength(2);
+      strength.exercises.forEach((e) => expect(e.reps).toMatch(/\d–\d|\/side|s$/));
+      expect(cond).toMatchObject({ format: 'EMOM', rpe: '6–7' });
+      expect(cond.exercises.length).toBeGreaterThanOrEqual(3);
+      if (minutes >= 30) expect(fin).toMatchObject({ format: 'AMRAP', rpe: '8–9' });
+      else expect(fin).toBeUndefined();
+      expect(Math.abs(w.totalSec / 60 - minutes)).toBeLessThan(1.5);
+    }
+  });
+
+  it('self-paced sets wait for "Set done", then rest 90 s', () => {
+    const w = generateWorkout({ dateKey: MON, dayType: 'upper', minutes: 30, maxLevel: 'intermediate' });
+    const phases = buildTimeline(w);
+    const T0 = 1_000_000;
+    expect(phases[1]).toMatchObject({ kind: 'work', open: true, label: 'Set 1 of 4', rpe: '7–8' });
+    // An hour later, still on the first set.
+    let s = advance(startTimer(T0), phases, T0 + 10_000);
+    s = advance(s, phases, T0 + 3_600_000);
+    expect(s.index).toBe(1);
+    expect(remainingMs(s, phases, T0 + 3_600_000)).toBe(0);
+    // Done with both movements → the rest timer runs on its own.
+    s = skip(s, phases, T0 + 3_600_000);
+    s = skip(s, phases, T0 + 3_650_000);
+    expect(phases[s.index]).toMatchObject({ kind: 'rest', durationSec: 90, label: 'Rest 1–2 min' });
+    s = advance(s, phases, T0 + 3_650_000 + 91_000);
+    expect(phases[s.index]).toMatchObject({ open: true, label: 'Set 2 of 4' });
   });
 });
 

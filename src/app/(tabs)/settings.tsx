@@ -38,8 +38,16 @@ export default function Settings() {
     if (list.length) update({ bells: { ...settings.bells, [settings.unit]: list } });
   };
 
-  const bwShown = settings.bodyweight ? Math.round(convert(settings.bodyweight.value, settings.bodyweight.unit, settings.unit)) : null;
-  const setBodyweight = (value: number) => update({ bodyweight: { value: Math.max(30, value), unit: settings.unit } });
+  // Bodyweight has its own kg/lb, separate from the bells.
+  const bwUnit: WeightUnit = settings.bodyweight?.unit ?? settings.unit;
+  const bwShown = settings.bodyweight ? Math.round(settings.bodyweight.value) : null;
+  const setBodyweight = (value: number, unit: WeightUnit = bwUnit) =>
+    update({ bodyweight: { value: Math.max(unit === 'kg' ? 30 : 66, Math.round(value)), unit } });
+  const changeBwUnit = (unit: WeightUnit) => {
+    if (unit === bwUnit) return;
+    if (settings.bodyweight) setBodyweight(convert(settings.bodyweight.value, settings.bodyweight.unit, unit), unit);
+    else setBodyweight(unit === 'kg' ? 80 : 175, unit);
+  };
 
   const setReminder = async (patch: Partial<typeof settings.reminder>) => {
     const reminder = { ...settings.reminder, ...patch };
@@ -123,17 +131,24 @@ export default function Settings() {
           ))}
         </Row>
         <Divider />
-        <T variant="label">Bodyweight</T>
-        <T variant="muted">Used to show bodyweight movements as a % of your bodyweight. Stays on this phone.</T>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <T variant="label">Bodyweight</T>
+          <Row gap={6}>
+            {(['kg', 'lb'] as WeightUnit[]).map((u) => (
+              <Chip key={u} label={u} selected={bwUnit === u} onPress={() => changeBwUnit(u)} />
+            ))}
+          </Row>
+        </Row>
+        <T variant="muted">Used to show bodyweight movements as a % of your bodyweight. Stays on this phone. Hold − or + to move by 5.</T>
         {bwShown === null ? (
-          <Button title="Set bodyweight" kind="secondary" onPress={() => setBodyweight(settings.unit === 'kg' ? 80 : 175)} />
+          <Button title="Set bodyweight" kind="secondary" onPress={() => setBodyweight(bwUnit === 'kg' ? 80 : 175)} />
         ) : (
           <Row style={{ justifyContent: 'center', paddingVertical: Space.sm }} gap={Space.md}>
-            <Step label="−" onPress={() => setBodyweight(bwShown - 1)} />
-            <T style={{ fontFamily: Font.display, fontSize: 26, minWidth: 110, textAlign: 'center' }}>
-              {bwShown} {settings.unit}
+            <Step label="−" onPress={() => setBodyweight(bwShown - 1)} onLongPress={() => setBodyweight(bwShown - 5)} />
+            <T style={{ fontFamily: Font.display, fontSize: 26, lineHeight: 36, paddingTop: 2, minWidth: 130, textAlign: 'center' }}>
+              {bwShown} {bwUnit}
             </T>
-            <Step label="+" onPress={() => setBodyweight(bwShown + 1)} />
+            <Step label="+" onPress={() => setBodyweight(bwShown + 1)} onLongPress={() => setBodyweight(bwShown + 5)} />
           </Row>
         )}
       </Card>
@@ -147,7 +162,7 @@ export default function Settings() {
         {settings.reminder.enabled && (
           <Row style={{ justifyContent: 'center', paddingVertical: Space.sm }} gap={Space.md}>
             <Step label="−" onPress={() => setReminder(shift(settings.reminder, -15))} />
-            <T style={{ fontFamily: Font.display, fontSize: 26, minWidth: 110, textAlign: 'center' }}>
+            <T style={{ fontFamily: Font.display, fontSize: 26, lineHeight: 36, paddingTop: 2, minWidth: 110, textAlign: 'center' }}>
               {String(settings.reminder.hour).padStart(2, '0')}:{String(settings.reminder.minute).padStart(2, '0')}
             </T>
             <Step label="+" onPress={() => setReminder(shift(settings.reminder, 15))} />
@@ -224,11 +239,13 @@ function ToggleRow({ label, value, onChange }: { label: string; value: boolean; 
   );
 }
 
-function Step({ label, onPress }: { label: string; onPress: () => void }) {
+function Step({ label, onPress, onLongPress }: { label: string; onPress: () => void; onLongPress?: () => void }) {
   const p = usePalette();
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityLabel={label === '−' ? 'Less' : 'More'}
       accessibilityRole="button"
       style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: p.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
       <T style={{ fontSize: 22, fontFamily: Font.semibold }}>{label}</T>

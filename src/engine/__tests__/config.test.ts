@@ -148,8 +148,8 @@ describe('swaps', () => {
     registerCustomExercises([]);
   });
 
-  it('swaps apply in the conditioning circuit too', () => {
-    const circ = w.blocks.find((b) => b.format === 'INTERVAL')!;
+  it('swaps apply in the conditioning EMOM too', () => {
+    const circ = w.blocks.find((b) => b.format === 'EMOM')!;
     const ck = slotKey(circ.id, circ.exercises[0].exerciseId);
     const cfg = resolveConfig(w, undefined, ctx);
     const out = applyConfig(w, { ...cfg, [ck]: { ...cfg[ck], exerciseId: 'halo' } });
@@ -165,5 +165,15 @@ describe('no warm-up or cool-down', () => {
       expect(Math.abs(w.totalSec / 60 - minutes)).toBeLessThan(1.5);
       expect(w.about[0]).toMatch(/warm up/i);
     }
+  });
+});
+
+describe('rep ranges', () => {
+  it('keep the range until a set number is picked', () => {
+    expect(parseReps('6–8')).toBeNull();
+    expect(parseReps('8-10/side')).toBeNull();
+    expect(repsLabel(null, '6–8')).toBe('6–8');
+    expect(repsLabel(7, '6–8')).toBe('7');
+    expect(repsLabel(6, '6–8/side')).toBe('6/side');
   });
 });

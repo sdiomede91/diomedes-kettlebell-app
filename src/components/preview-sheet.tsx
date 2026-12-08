@@ -12,9 +12,10 @@ import { Sheet } from './sheet';
 import { Button, Row, T } from './ui';
 
 function blockHeading(b: Block) {
-  if (b.format === 'EMOM') return `${b.title} · EMOM ${b.rounds} min`;
-  if (b.format === 'AMRAP') return `${b.title} · AMRAP ${Math.round(b.workSec / 60)} min`;
-  return `${b.title} · ${b.rounds} ${b.rounds === 1 ? 'round' : 'rounds'}`;
+  const rpe = b.rpe ? ` · RPE ${b.rpe}` : '';
+  if (b.format === 'EMOM') return `${b.title} · EMOM ${b.rounds} min${rpe}`;
+  if (b.format === 'AMRAP') return `${b.title} · AMRAP ${Math.round(b.workSec / 60)} min${rpe}`;
+  return `${b.title} · ${b.rounds} ${b.rounds === 1 ? 'round' : 'rounds'}${rpe}`;
 }
 
 /** "Workout Info": name, tags, About guidance, and the movements with their reps. */

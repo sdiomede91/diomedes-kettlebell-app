@@ -46,14 +46,20 @@ export function loadKg(load: Load): number {
 }
 
 /** "8/side" → 8, "10" → 10, "30s" or undefined → null (time-based). */
+/** A rep range such as "6–8" or "8-10/side". */
+export function isRange(reps?: string): boolean {
+  return !!reps && /\d\s*[–-]\s*\d/.test(reps);
+}
+
 export function parseReps(reps?: string): number | null {
-  if (!reps || /s$/.test(reps.trim())) return null;
+  // Timed ("30s") and ranges ("6–8") have no single number: null keeps the original text.
+  if (!reps || /s$/.test(reps.trim()) || isRange(reps)) return null;
   const m = reps.match(/\d+/);
   return m ? Number(m[0]) : null;
 }
 
 export function repsLabel(reps: number | null, original?: string): string {
-  if (reps === null) return original && /s$/.test(original) ? original : '—';
+  if (reps === null) return original && (/s$/.test(original) || isRange(original)) ? original : '—';
   return original?.includes('/side') ? `${reps}/side` : String(reps);
 }
 

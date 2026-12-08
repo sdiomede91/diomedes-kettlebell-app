@@ -43,6 +43,8 @@ export function Screen({ children, scroll = true, style }: { children: ReactNode
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       {scroll ? <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{inner}</ScrollView> : inner}
+      {/* Keep content from scrolling under the clock and battery. */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: p.bg }} />
     </View>
   );
 }

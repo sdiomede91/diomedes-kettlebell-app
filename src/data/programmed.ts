@@ -10,10 +10,12 @@ export type ProgrammedExercise = { exerciseId: string; reps?: string; load?: Loa
 export type ProgrammedBlock = {
   title: string;
   format: Exclude<BlockFormat, 'WARMUP' | 'COOLDOWN'>;
-  /** EMOM: minutes. INTERVAL: rounds. AMRAP: 1. */
+  /** EMOM: minutes. INTERVAL / SETS: rounds. AMRAP: 1. */
   rounds: number;
   workSec?: number;
   restSec?: number;
+  /** Target effort, e.g. "6–7". */
+  rpe?: string;
   exercises: ProgrammedExercise[];
 };
 export type ProgrammedWorkout = {
@@ -38,6 +40,7 @@ export const PROGRAMMED: Record<string, ProgrammedWorkout> = {
         title: 'Full Body',
         format: 'EMOM',
         rounds: 24,
+        rpe: '6–7',
         exercises: [
           { exerciseId: 'two-hand-swing', reps: '20', load: { kind: 'bell', value: 35, unit: 'lb' } },
           { exerciseId: 'dumbbell-front-squat', reps: '10', load: { kind: 'bell', value: 30, unit: 'lb', count: 2 } },

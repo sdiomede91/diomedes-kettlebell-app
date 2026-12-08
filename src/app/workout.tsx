@@ -10,10 +10,11 @@ import { SelectSheet } from '@/components/sheet';
 import { SwapSheet } from '@/components/swap-sheet';
 import { Button, Row, T } from '@/components/ui';
 import { getExercise } from '@/data/exercises';
-import { applyConfig, formatLoad, slotKey, slotRepsLabel, swapSlot, type WorkoutConfig } from '@/engine/config';
+import { applyConfig, formatLoad, isRange, slotKey, slotRepsLabel, swapSlot, type WorkoutConfig } from '@/engine/config';
 import { fromDateKey, todayKey } from '@/engine/date';
 import { DAY_LABEL, type Block, type Workout } from '@/engine/types';
 import { daysAround } from '@/lib/days';
+import { rpeHint } from '@/lib/rpe';
 import { isWorkoutKind, kindLabel, useWorkout, type WorkoutKind } from '@/lib/use-today';
 import { useActive, useStore } from '@/store';
 import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
@@ -96,6 +97,8 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
           </View>
         </View>
       </ScrollView>
+      {/* Keep content from scrolling under the clock and battery. */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: p.bg }} />
 
       {workout ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: insets.bottom + Space.md, backgroundColor: p.bg }}>
@@ -193,6 +196,7 @@ function Header({ workout, onInfo, onShuffle, onReset }: { workout: Workout; onI
 }
 
 function sectionTag(b: Block) {
+  if (b.format === 'SETS') return { kind: 'SETS', right: `${b.rounds} ROUNDS` };
   if (b.format === 'EMOM') return { kind: 'EMOM', right: `${b.rounds} MIN` };
   if (b.format === 'AMRAP') return { kind: 'AMRAP', right: `${Math.round(b.workSec / 60)} MIN` };
   return { kind: 'CIRCUIT', right: `${b.rounds} ${b.rounds === 1 ? 'ROUND' : 'ROUNDS'}` };
@@ -200,6 +204,7 @@ function sectionTag(b: Block) {
 
 function sectionSummary(b: Block) {
   const n = b.exercises.length;
+  if (b.format === 'SETS') return `One set of each · rest ${(b.rest ?? '1–2 min').replace(/ between rounds$/, '')}`;
   if (b.format === 'EMOM') return n > 1 ? `${n} movements · one each minute` : 'Every minute on the minute';
   if (b.format === 'AMRAP') return `As many rounds as possible · ${n} movements`;
   return `${b.rounds} ${b.rounds === 1 ? 'round' : 'rounds'} · ${b.workSec}s on${b.restSec ? ` / ${b.restSec}s off` : ''}`;
@@ -291,9 +296,16 @@ function SectionCard({ workout, block: b, index, config }: { workout: Workout; b
         </T>
       </Row>
       <View style={{ height: 1, backgroundColor: p.border, marginTop: Space.md }} />
-      <T variant="label" style={{ textAlign: 'center', paddingVertical: Space.md }}>
-        {sectionSummary(b)}
-      </T>
+      <View style={{ alignItems: 'center', paddingVertical: Space.md, gap: 4 }}>
+        <T variant="label" style={{ textAlign: 'center' }}>
+          {sectionSummary(b)}
+        </T>
+        {b.rpe ? (
+          <T variant="small" style={{ textAlign: 'center', color: p.accent }}>
+            RPE {b.rpe} · {rpeHint(b.rpe)}
+          </T>
+        ) : null}
+      </View>
 
       {b.exercises.map((e, ei) => {
         const original = getExercise(e.exerciseId);
@@ -365,7 +377,7 @@ function SectionCard({ workout, block: b, index, config }: { workout: Workout; b
             {
               options: [...REP_OPTIONS, ...(openSlot.reps !== null && openSlot.reps > 30 ? [openSlot.reps] : [])].map((r) => ({
                 value: r,
-                label: r === null ? '— (work the full interval)' : openEx.unilateral ? `${r} per side` : String(r),
+                label: r === null ? nullRepsLabel(open.block, open.exerciseId) : openEx.unilateral ? `${r} per side` : String(r),
               })),
             },
           ]}
@@ -403,6 +415,14 @@ function SectionCard({ workout, block: b, index, config }: { workout: Workout; b
       )}
     </View>
   );
+}
+
+/** The "no set number" choice: the block's rep range, or work the whole interval. */
+function nullRepsLabel(b: Block, exerciseId: string) {
+  const reps = b.exercises.find((e) => e.exerciseId === exerciseId)?.reps;
+  if (isRange(reps)) return `${reps} (range)`;
+  if (reps && /s$/.test(reps)) return `${reps} (timed)`;
+  return '— (work the full interval)';
 }
 
 function Field({ label, main, sub, onPress }: { label: string; main: string; sub?: string; onPress: () => void }) {
