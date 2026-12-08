@@ -22,12 +22,16 @@ export function PreviewSheet({
   visible,
   onClose,
   onSetUp,
+  dayLabel,
   workout,
   config,
 }: {
   visible: boolean;
   onClose: () => void;
-  onSetUp: () => void;
+  /** Omit to show the workout read-only (e.g. a future day). */
+  onSetUp?: () => void;
+  /** Shown above the name, e.g. "Tomorrow · Wednesday". */
+  dayLabel?: string;
   workout: Workout;
   config: WorkoutConfig;
   flexed?: boolean;
@@ -44,14 +48,19 @@ export function PreviewSheet({
       title="Workout Info"
       maxHeight={0.92}
       footer={
-        <>
-          <Button title="Set up workout" onPress={onSetUp} />
-          <Button title="Close" kind="ghost" onPress={onClose} />
-        </>
+        onSetUp ? (
+          <>
+            <Button title="Set up workout" onPress={onSetUp} />
+            <Button title="Close" kind="ghost" onPress={onClose} />
+          </>
+        ) : (
+          <Button title="Close" onPress={onClose} />
+        )
       }>
       <ScrollView contentContainerStyle={{ padding: Space.md, gap: Space.lg }}>
         <View style={{ gap: Space.sm }}>
           <View>
+            {dayLabel ? <T variant="label">{dayLabel}</T> : null}
             <T variant="display" style={{ fontSize: 30, lineHeight: 38 }}>
               {workout.name}
             </T>

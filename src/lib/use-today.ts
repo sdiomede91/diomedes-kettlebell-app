@@ -40,8 +40,9 @@ export type WorkoutState = {
   programmed: boolean;
 };
 
-export function useWorkout(kind: WorkoutKind = 'today'): WorkoutState {
-  const today = todayKey();
+/** `date` looks at another day's workout (e.g. tomorrow); defaults to today. */
+export function useWorkout(kind: WorkoutKind = 'today', date?: string): WorkoutState {
+  const today = date ?? todayKey();
   const settings = useStore((s) => s.settings);
   const flexOverrides = useStore((s) => s.flexOverrides);
   const shuffleKey = kind === 'today' ? today : `${today}:${kind}`;

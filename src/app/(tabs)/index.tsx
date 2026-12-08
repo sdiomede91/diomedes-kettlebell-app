@@ -10,7 +10,7 @@ import { addDays, fromDateKey } from '@/engine/date';
 import { scheduledDay, WEEKDAY_SHORT } from '@/engine/rotation';
 import { currentStreak } from '@/engine/streak';
 import { DAY_LABEL } from '@/engine/types';
-import { QUICK_MINUTES, useToday } from '@/lib/use-today';
+import { QUICK_MINUTES, useToday, useWorkout } from '@/lib/use-today';
 import { useHydrated, useStore } from '@/store';
 import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
 
@@ -29,6 +29,9 @@ export default function Home() {
   const markPreviewed = useStore((s) => s.markPreviewed);
   const hydrated = useHydrated();
   const [preview, setPreview] = useState(false);
+  /** Another day's workout being looked at (tomorrow, or a tap on the week). */
+  const [peek, setPeek] = useState<string | null>(null);
+  const tomorrow = addDays(today, 1);
 
   // The preview opens by itself the first time the app is opened each day.
   const autoOpen = hydrated && !!workout && lastPreviewDate !== today;
@@ -96,7 +99,9 @@ export default function Home() {
         </View>
       )}
 
-      <WeekStrip today={today} />
+      <TomorrowRow date={tomorrow} onPress={() => setPeek(tomorrow)} />
+
+      <WeekStrip today={today} onDay={(k) => (k === today ? setPreview(true) : setPeek(k))} />
 
       {/* Categories */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm }}>
@@ -141,6 +146,7 @@ export default function Home() {
           scheduled={scheduled}
         />
       )}
+      {peek ? <DayPeek date={peek} today={today} onClose={() => setPeek(null)} /> : null}
     </Screen>
   );
 }
@@ -166,7 +172,51 @@ function HeroButton({ title, onPress, filled }: { title: string; onPress: () => 
 }
 
 /** This week at a glance: one dot per day, filled when trained. */
-function WeekStrip({ today }: { today: string }) {
+function dayName(date: string, today: string) {
+  const weekday = fromDateKey(date).toLocaleDateString(undefined, { weekday: 'long' });
+  if (date === addDays(today, 1)) return `Tomorrow · ${weekday}`;
+  if (date < today) return `${weekday} · past`;
+  return weekday;
+}
+
+/** "Tomorrow: Tetraktys · Full Body · 24 min ›" — tap to see it. */
+function TomorrowRow({ date, onPress }: { date: string; onPress: () => void }) {
+  const p = usePalette();
+  const { workout, day } = useWorkout('today', date);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={workout ? `Tomorrow: ${workout.name}` : 'Tomorrow: rest'}
+      disabled={!workout}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Space.sm,
+        paddingVertical: 12,
+        paddingHorizontal: Space.md,
+        borderRadius: Radius.lg,
+        borderWidth: 1,
+        borderColor: p.border,
+        backgroundColor: pressed ? p.surfaceAlt : p.surface,
+      })}>
+      <T variant="label">Tomorrow</T>
+      <T numberOfLines={1} style={{ flex: 1, fontFamily: Font.semibold, fontSize: 15 }}>
+        {workout ? `${workout.name} · ${DAY_LABEL[workout.dayType]} · ${Math.round(workout.totalSec / 60)} min` : DAY_LABEL[day]}
+      </T>
+      {workout ? <T style={{ fontSize: 18, color: p.textMuted }}>›</T> : null}
+    </Pressable>
+  );
+}
+
+/** Read-only Workout Info for another day. */
+function DayPeek({ date, today, onClose }: { date: string; today: string; onClose: () => void }) {
+  const { workout, config } = useWorkout('today', date);
+  if (!workout) return null;
+  return <PreviewSheet visible onClose={onClose} workout={workout} config={config} dayLabel={dayName(date, today)} />;
+}
+
+function WeekStrip({ today, onDay }: { today: string; onDay: (date: string) => void }) {
   const p = usePalette();
   const rotation = useStore((s) => s.settings.rotation);
   const sessions = useStore((s) => s.sessions);
@@ -181,7 +231,13 @@ function WeekStrip({ today }: { today: string }) {
         const isToday = k === today;
         const isDone = done.has(k);
         return (
-          <View key={k} style={{ alignItems: 'center', gap: 4, flex: 1 }}>
+          <Pressable
+            key={k}
+            accessibilityRole="button"
+            accessibilityLabel={`Workout for ${fromDateKey(k).toLocaleDateString(undefined, { weekday: 'long' })}`}
+            onPress={() => onDay(k)}
+            hitSlop={6}
+            style={{ alignItems: 'center', gap: 4, flex: 1, paddingVertical: 4 }}>
             <T variant="small" style={{ fontSize: 10 }} color={isToday ? p.text : p.textMuted}>
               {WEEKDAY_SHORT[fromDateKey(k).getDay()][0]}
             </T>
@@ -195,7 +251,7 @@ function WeekStrip({ today }: { today: string }) {
                 borderColor: isToday ? p.text : p.border,
               }}
             />
-          </View>
+          </Pressable>
         );
       })}
     </Row>

@@ -35,7 +35,7 @@ export const PROGRAMMED: Record<string, ProgrammedWorkout> = {
     ],
     blocks: [
       {
-        title: 'EMOM',
+        title: 'Full Body',
         format: 'EMOM',
         rounds: 24,
         exercises: [
