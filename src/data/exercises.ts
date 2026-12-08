@@ -23,6 +23,8 @@ export type Exercise = {
   unilateral: boolean;
   /** Done without a bell by default — load shows as a % of bodyweight. */
   bodyweight?: boolean;
+  /** false = never chosen by the automatic generator (e.g. dumbbell work); still in the catalog and Swap. */
+  generate?: boolean;
   summary: string;
   cues: string[];
   mistakes: string[];
@@ -129,6 +131,18 @@ export const EXERCISES: Exercise[] = [
     summary: 'Hold the bell by the horns at the chest and sit between the heels.',
     cues: ['Elbows inside the knees at the bottom', 'Chest proud', 'Drive up through the whole foot'],
     mistakes: ['Heels lifting', 'Knees collapsing inward'],
+  },
+  {
+    id: 'dumbbell-front-squat',
+    name: 'Dumbbell Front Squat',
+    focus: ['lower', 'full'],
+    pattern: 'squat',
+    level: 'base',
+    unilateral: false,
+    generate: false,
+    summary: 'A dumbbell on each shoulder, elbows high, squat to full depth.',
+    cues: ['Elbows up, chest tall', 'Knees track the toes', 'Drive the floor away'],
+    mistakes: ['Elbows dropping', 'Heels lifting', 'Cutting depth'],
   },
   {
     id: 'front-squat',
@@ -287,7 +301,32 @@ export const EXERCISES: Exercise[] = [
     cues: ['Body is one plank', 'Chest between the hands', 'Elbows back, not out'],
     mistakes: ['Hips sagging', 'Half reps'],
   },
+  {
+    id: 'bw-push-up',
+    name: 'Push-Up',
+    focus: ['upper'],
+    pattern: 'press',
+    level: 'base',
+    unilateral: false,
+    bodyweight: true,
+    generate: false,
+    summary: 'Hands on the floor, body in one line. The oldest press there is.',
+    cues: ['Body is one plank', 'Chest to a fist from the floor', 'Elbows at about 45°'],
+    mistakes: ['Hips sagging', 'Half reps', 'Head reaching for the floor'],
+  },
   // ── Pull ──────────────────────────────────────────────────
+  {
+    id: 'dumbbell-row',
+    name: 'Dumbbell Bent-Over Row',
+    focus: ['upper'],
+    pattern: 'pull',
+    level: 'base',
+    unilateral: false,
+    generate: false,
+    summary: 'A dumbbell in each hand, hinge to about 45°, row both to the hips.',
+    cues: ['Flat back, soft knees', 'Row to the hip pockets', 'Pause and squeeze at the top'],
+    mistakes: ['Standing up as you row', 'Shrugging', 'Jerking the weight'],
+  },
   {
     id: 'bent-row',
     name: 'Bent-Over Row',

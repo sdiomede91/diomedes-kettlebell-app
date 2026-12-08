@@ -1,3 +1,4 @@
+import type { ProgrammedWorkout } from '@/data/programmed';
 import { EXERCISES, LEVEL_RANK, type Exercise, type Focus, type Level, type Pattern } from '@/data/exercises';
 
 import { aboutFor } from './about';
@@ -60,7 +61,7 @@ class Picker {
   ) {}
 
   pick(pattern: Pattern): Exercise {
-    const allowed = EXERCISES.filter((e) => LEVEL_RANK[e.level] <= LEVEL_RANK[this.maxLevel]);
+    const allowed = EXERCISES.filter((e) => e.generate !== false && LEVEL_RANK[e.level] <= LEVEL_RANK[this.maxLevel]);
     const tiers: Exercise[][] = [
       allowed.filter((e) => e.pattern === pattern && this.matchesFocus(e) && !this.used.has(e.id)),
       allowed.filter((e) => e.pattern === pattern && !this.used.has(e.id)),
@@ -162,5 +163,42 @@ export function generateWorkout(opts: GenerateOptions): Workout {
   };
   workout.totalSec = timelineDuration(buildTimeline(workout));
   workout.about = aboutFor(workout);
+  return workout;
+}
+
+/** A hand-programmed workout (data/programmed.ts) as a normal Workout. */
+export function buildProgrammed(dateKey: string, p: ProgrammedWorkout): Workout {
+  const blocks: Block[] = p.blocks.map((b, i) => {
+    const workSec = b.format === 'EMOM' ? 60 : b.format === 'AMRAP' ? (b.workSec ?? 600) : (b.workSec ?? 40);
+    const restSec = b.format === 'INTERVAL' ? (b.restSec ?? 20) : 0;
+    const scheme =
+      b.format === 'EMOM'
+        ? `EMOM ${b.rounds} min`
+        : b.format === 'AMRAP'
+          ? `AMRAP ${Math.round(workSec / 60)} min`
+          : `${b.rounds} rounds · ${workSec}s on / ${restSec}s off`;
+    return {
+      id: `p${i}-${b.format.toLowerCase()}`,
+      title: b.title,
+      format: b.format,
+      scheme,
+      rounds: b.format === 'AMRAP' ? 1 : b.rounds,
+      workSec,
+      restSec,
+      exercises: b.exercises.map((e) => ({ ...e })),
+    };
+  });
+  const workout: Workout = {
+    id: `prog-${dateKey}`,
+    dateKey,
+    dayType: p.dayType,
+    title: DAY_LABEL[p.dayType],
+    name: p.name,
+    blocks,
+    about: p.about,
+    totalSec: 0,
+    seed: hashString(`prog|${dateKey}`),
+  };
+  workout.totalSec = timelineDuration(buildTimeline(workout));
   return workout;
 }

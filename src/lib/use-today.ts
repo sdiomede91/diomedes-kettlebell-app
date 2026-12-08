@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 
 import { resolveConfig, type WorkoutConfig } from '@/engine/config';
 import { todayKey } from '@/engine/date';
-import { generateWorkout } from '@/engine/generate';
+import { PROGRAMMED } from '@/data/programmed';
+import { buildProgrammed, generateWorkout } from '@/engine/generate';
 import { resolveDay } from '@/engine/rotation';
 import { DAY_LABEL, type DayType, type SessionLength, type TrainingDayType, type Workout } from '@/engine/types';
 import { useStore } from '@/store';
@@ -35,6 +36,8 @@ export type WorkoutState = {
   config: WorkoutConfig;
   /** Key for reshuffle(): each kind reshuffles on its own. */
   shuffleKey: string;
+  /** Hand-programmed for today (data/programmed.ts): no reshuffle. */
+  programmed: boolean;
 };
 
 export function useWorkout(kind: WorkoutKind = 'today'): WorkoutState {
@@ -52,6 +55,9 @@ export function useWorkout(kind: WorkoutKind = 'today'): WorkoutState {
   const scheduled = r.scheduled;
   let day: DayType = r.day;
   let flexed = r.flexed;
+  // A hand-programmed day replaces Today, unless you've flexed to something else.
+  const prog = kind === 'today' && !r.flexed ? PROGRAMMED[today] : undefined;
+  if (prog) day = prog.dayType;
   let minutes = settings.minutes;
   if (kind === 'quick') {
     day = r.day === 'rest' ? 'full' : r.day;
@@ -63,10 +69,12 @@ export function useWorkout(kind: WorkoutKind = 'today'): WorkoutState {
 
   const workout = useMemo(
     () =>
-      day === 'rest'
-        ? null
-        : generateWorkout({ dateKey: today, dayType: day, minutes, maxLevel: settings.maxLevel, shuffle }),
-    [day, today, minutes, settings.maxLevel, shuffle],
+      prog
+        ? buildProgrammed(today, prog)
+        : day === 'rest'
+          ? null
+          : generateWorkout({ dateKey: today, dayType: day, minutes, maxLevel: settings.maxLevel, shuffle }),
+    [prog, day, today, minutes, settings.maxLevel, shuffle],
   );
 
   const stored = workout ? configs[workout.id]?.slots : undefined;
@@ -79,7 +87,7 @@ export function useWorkout(kind: WorkoutKind = 'today'): WorkoutState {
     [workout, stored, sessions, settings.unit, settings.bells, custom],
   );
 
-  return { kind, today, day, scheduled, flexed, workout, config, shuffleKey };
+  return { kind, today, day, scheduled, flexed, workout, config, shuffleKey, programmed: !!prog };
 }
 
 /** Today's resolved day type, generated workout, and its configuration. */

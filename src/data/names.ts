@@ -73,4 +73,7 @@ export const WORKOUT_NAMES: WorkoutName[] = [
   { name: 'Nulla Dies', meaning: 'Not a day without a line' },
 ];
 
-export const NAME_MEANING: Record<string, string> = Object.fromEntries(WORKOUT_NAMES.map((n) => [n.name, n.meaning]));
+/** Names used only by hand-programmed workouts (data/programmed.ts), not picked at random. */
+export const PROGRAMMED_NAMES: WorkoutName[] = [{ name: 'Tetraktys', meaning: 'The sacred four — four movements that make a whole' }];
+
+export const NAME_MEANING: Record<string, string> = Object.fromEntries([...WORKOUT_NAMES, ...PROGRAMMED_NAMES].map((n) => [n.name, n.meaning]));

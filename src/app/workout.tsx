@@ -38,7 +38,7 @@ function schemeLine(b: Block) {
 function Setup({ kind }: { kind: WorkoutKind }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { workout: w, config, flexed, scheduled, day, shuffleKey } = useWorkout(kind);
+  const { workout: w, config, flexed, scheduled, day, shuffleKey, programmed } = useWorkout(kind);
   const workout = w!;
   const settings = useStore((s) => s.settings);
   const update = useStore((s) => s.updateSettings);
@@ -89,9 +89,11 @@ function Setup({ kind }: { kind: WorkoutKind }) {
               <IconBtn label="Workout info" onPress={() => setPreview(true)}>
                 <T style={{ fontFamily: Font.semibold, fontSize: 15, color: p.text }}>i</T>
               </IconBtn>
-              <IconBtn label="Reshuffle" onPress={() => reshuffle(shuffleKey)}>
-                <ShuffleIcon size={16} color={p.text} />
-              </IconBtn>
+              {programmed ? null : (
+                <IconBtn label="Reshuffle" onPress={() => reshuffle(shuffleKey)}>
+                  <ShuffleIcon size={16} color={p.text} />
+                </IconBtn>
+              )}
               <IconBtn label="Reset changes" onPress={() => resetConfig(workout.id)}>
                 <T style={{ fontFamily: Font.semibold, fontSize: 16, color: p.text }}>↺</T>
               </IconBtn>

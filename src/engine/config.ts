@@ -130,7 +130,8 @@ export function resolveConfig(
         continue;
       }
       const ex = getExercise(be.exerciseId);
-      if (ex) out[key] = defaultSlot(ex, be, ctx);
+      // A hand-programmed workout sets its own starting load.
+      if (ex) out[key] = be.load ? { reps: parseReps(be.reps), load: be.load } : defaultSlot(ex, be, ctx);
     }
   }
   return out;
