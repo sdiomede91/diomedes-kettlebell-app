@@ -9,6 +9,7 @@ import { creedForDate } from '@/data/creeds';
 import { getExercise } from '@/data/exercises';
 import { DAY_LABEL } from '@/engine/types';
 import { convert, roundWeight } from '@/engine/config';
+import { formatVolume, roundVolumeKg } from '@/engine/volume';
 import { lastWeight, useActive, useStore, type LogEntry } from '@/store';
 import { Font, Radius, Space, usePalette } from '@/theme';
 
@@ -53,7 +54,10 @@ function CompleteInner() {
     ),
   );
   const chipsFor = (w?: number) => (w !== undefined && !owned.includes(w) ? [...owned, w].sort((a, b) => a - b) : owned);
-  const [amrapRounds, setAmrapRounds] = useState(0);
+  const [amrapRounds, setAmrapRounds] = useState(result.amrapRounds);
+  // Live total minus the rounds counted during the session, plus whatever the stepper says now.
+  const amrapRoundKg = useMemo(() => workout.blocks.filter((b) => b.format === 'AMRAP').reduce((a, b) => a + roundVolumeKg(b), 0), [workout]);
+  const volumeKg = Math.max(0, result.volumeKg + (amrapRounds - result.amrapRounds) * amrapRoundKg);
   const [note, setNote] = useState('');
 
   const save = () => {
@@ -67,6 +71,7 @@ function CompleteInner() {
       durationSec: result.durationSec,
       entries: Object.values(entries),
       amrapRounds: hasAmrap ? amrapRounds : undefined,
+      volumeKg: volumeKg > 0 ? Math.round(volumeKg) : undefined,
       note: note.trim() || undefined,
     });
     clear();
@@ -86,6 +91,9 @@ function CompleteInner() {
         <T variant="muted" style={{ textAlign: 'center' }}>
           {DAY_LABEL[workout.dayType]} · {mins} min{meta.flexed ? ` · flexed from ${DAY_LABEL[meta.scheduled]}` : ''}
         </T>
+        {volumeKg > 0 ? (
+          <T style={{ fontFamily: Font.display, fontSize: 22, textAlign: 'center' }}>{formatVolume(volumeKg, settings.unit)} moved</T>
+        ) : null}
         <Meander height={12} opacity={0.6} />
         <T style={{ fontFamily: Font.displaySemi, fontSize: 16, textAlign: 'center', lineHeight: 24 }}>{creedForDate(workout.dateKey)}</T>
       </View>

@@ -8,6 +8,7 @@ import { fromDateKey, todayKey, toDateKey } from '@/engine/date';
 import { currentStreak, longestStreak } from '@/engine/streak';
 import { DAY_LABEL } from '@/engine/types';
 import { convert, roundWeight } from '@/engine/config';
+import { formatVolume } from '@/engine/volume';
 import { useStore, type SessionLog } from '@/store';
 import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
 
@@ -22,6 +23,7 @@ export default function Log() {
   const streak = currentStreak(completed, rotation, today);
   const best = longestStreak(completed, rotation);
   const totalMin = Math.round(sessions.reduce((a, s) => a + s.durationSec, 0) / 60);
+  const totalKg = sessions.reduce((a, s) => a + (s.volumeKg ?? 0), 0);
 
   const heaviest = useMemo(() => {
     const m = new Map<string, { max: number; last: number; count: number }>();
@@ -47,6 +49,12 @@ export default function Log() {
         <Stat label="Sessions" value={sessions.length} />
         <Stat label="Minutes" value={totalMin} />
       </Row>
+      {totalKg > 0 ? (
+        <Row style={{ justifyContent: 'space-between', backgroundColor: p.surface, borderRadius: Radius.md, borderWidth: 1, borderColor: p.border, padding: Space.md }}>
+          <T variant="label">Total moved</T>
+          <T style={{ fontFamily: Font.display, fontSize: 22 }}>{formatVolume(totalKg, unit)}</T>
+        </Row>
+      ) : null}
 
       <Calendar sessions={sessions} />
 
@@ -190,6 +198,7 @@ function SessionRow({ s }: { s: SessionLog }) {
         <T variant="small">
           {Math.round(s.durationSec / 60)} min
           {s.flexed ? ` · flexed from ${DAY_LABEL[s.scheduled]}` : ''}
+          {s.volumeKg ? ` · ${formatVolume(s.volumeKg, unit)} moved` : ''}
           {s.amrapRounds !== undefined ? ` · ${s.amrapRounds} finisher rounds` : ''}
         </T>
         {open && (

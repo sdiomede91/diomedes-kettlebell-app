@@ -1,7 +1,7 @@
 import { Redirect, router } from "expo-router";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Animated, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ExerciseVideo } from "@/components/exercise-video";
@@ -32,6 +32,13 @@ import {
   type TimerState,
 } from "@/engine/timer";
 import { shortLoad } from "@/engine/config";
+import {
+  formatVolume,
+  phaseVolumeKg,
+  roundVolumeKg,
+  sessionVolumeKg,
+} from "@/engine/volume";
+import type { WeightUnit } from "@/data/bells";
 import { useCues } from "@/lib/cues";
 import { useActive, useStore } from "@/store";
 import { Font, Radius, Space, usePalette } from "@/theme";
@@ -91,10 +98,31 @@ function Player() {
   const pausedMs = useRef(0);
   const realSec = (s: TimerState, t: number) => {
     const pausedNow = s.pausedAt !== null ? t - s.pausedAt : 0;
-    return Math.max(0, Math.round((t - startedAt - pausedMs.current - pausedNow) / 1000));
+    return Math.max(
+      0,
+      Math.round((t - startedAt - pausedMs.current - pausedNow) / 1000),
+    );
   };
   const [now, setNow] = useState(() => Date.now());
   const [confirmExit, setConfirmExit] = useState(false);
+
+  // Weight moved: finished work phases (skipped timed work doesn't count) + finisher rounds.
+  const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
+  const [amrapRounds, setAmrapRounds] = useState(0);
+  const amrapRoundKg = useMemo(
+    () =>
+      workout.blocks
+        .filter((b) => b.format === "AMRAP")
+        .reduce((a, b) => a + roundVolumeKg(b), 0),
+    [workout],
+  );
+  const tracksWeight = useMemo(
+    () => amrapRoundKg > 0 || phases.some((ph) => phaseVolumeKg(ph) > 0),
+    [phases, amrapRoundKg],
+  );
+  const movedKg =
+    sessionVolumeKg(phases, state.index, state.done, skipped) +
+    amrapRounds * amrapRoundKg;
 
   // Tick
   useEffect(() => {
@@ -138,7 +166,7 @@ function Player() {
   useEffect(() => {
     if (!state.done) return;
     cue("done");
-    finish(realSec(state, Date.now()));
+    finish(realSec(state, Date.now()), { volumeKg: movedKg, amrapRounds });
     router.replace("/complete");
   }, [state.done]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -148,6 +176,22 @@ function Player() {
   const progress = open ? 1 : 1 - rem / (phase.durationSec * 1000);
   const clock = open ? phaseElapsedMs(state, now) : rem;
   const setDone = () => setState((s) => skip(s, phases, Date.now()));
+  // ⏭ on timed work: move on without counting its weight.
+  const skipPhase = () => {
+    if (phase.kind === "work") setSkipped((k) => new Set(k).add(state.index));
+    setState((s) => skip(s, phases, Date.now()));
+  };
+  // ⏮: the phase you return to will count again once it's finished.
+  const goBack = () => {
+    const next = back(state, Date.now());
+    setSkipped((k) => {
+      if (!k.has(next.index)) return k;
+      const n = new Set(k);
+      n.delete(next.index);
+      return n;
+    });
+    setState(next);
+  };
   const elapsedTotal = elapsedSec(state, phases, now);
 
   // During rest / get-ready, show the movement that's coming so the user can set up.
@@ -288,6 +332,26 @@ function Player() {
               {paused ? "Paused" : kindLabel}
             </T>
           </TimerRing>
+          {amrap ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Round done"
+              onPress={() => setAmrapRounds((n) => n + 1)}
+              style={({ pressed }) => ({
+                marginTop: Space.md,
+                paddingVertical: 10,
+                paddingHorizontal: Space.lg,
+                borderRadius: 999,
+                borderWidth: 1.5,
+                borderColor: p.text,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <T style={{ fontFamily: Font.semibold, fontSize: 16 }}>
+                +1 round{amrapRounds > 0 ? `  ·  ${amrapRounds} done` : ""}
+              </T>
+            </Pressable>
+          ) : null}
         </View>
 
         {upNext && (
@@ -301,10 +365,7 @@ function Player() {
         {/* Controls */}
         {open ? (
           <Row style={{ justifyContent: "center" }} gap={Space.lg}>
-            <RoundButton
-              label="Previous"
-              onPress={() => setState((s) => back(s, Date.now()))}
-            >
+            <RoundButton label="Previous" onPress={goBack}>
               <PrevIcon color={p.text} />
             </RoundButton>
             <Pressable
@@ -334,10 +395,7 @@ function Player() {
           </Row>
         ) : (
           <Row style={{ justifyContent: "center" }} gap={Space.xl}>
-            <RoundButton
-              label="Previous"
-              onPress={() => setState((s) => back(s, Date.now()))}
-            >
+            <RoundButton label="Previous" onPress={goBack}>
               <PrevIcon color={p.text} />
             </RoundButton>
             <RoundButton
@@ -359,14 +417,13 @@ function Player() {
                 <PauseIcon color={p.onPrimary} size={30} />
               )}
             </RoundButton>
-            <RoundButton
-              label="Skip"
-              onPress={() => setState((s) => skip(s, phases, Date.now()))}
-            >
+            <RoundButton label="Skip" onPress={skipPhase}>
               <NextIcon color={p.text} />
             </RoundButton>
           </Row>
         )}
+
+        {tracksWeight ? <Moved kg={movedKg} unit={unit} /> : null}
       </View>
 
       {confirmExit && (
@@ -397,7 +454,10 @@ function Player() {
             <Button
               title="Finish & log"
               onPress={() => {
-                finish(realSec(state, Date.now()));
+                finish(realSec(state, Date.now()), {
+                  volumeKg: movedKg,
+                  amrapRounds,
+                });
                 router.replace("/complete");
               }}
             />
@@ -418,6 +478,46 @@ function Player() {
         </View>
       )}
     </View>
+  );
+}
+
+/** Bottom-corner running total of weight moved. Flashes the accent colour when it goes up. */
+function Moved({ kg, unit }: { kg: number; unit: WeightUnit }) {
+  const p = usePalette();
+  const text = formatVolume(kg, unit);
+  return (
+    <View
+      style={{ flexDirection: "row", alignItems: "baseline", gap: Space.sm }}
+    >
+      <T variant="label">Moved</T>
+      {/* Re-keyed on each change so the flash replays. */}
+      <FlashValue key={text} text={text} from={p.accent} to={p.text} />
+    </View>
+  );
+}
+
+function FlashValue({
+  text,
+  from,
+  to,
+}: {
+  text: string;
+  from: string;
+  to: string;
+}) {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(v, {
+      toValue: 1,
+      duration: 900,
+      useNativeDriver: false,
+    }).start();
+  }, [v]);
+  const color = v.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
+  return (
+    <Animated.Text style={{ fontFamily: Font.display, fontSize: 22, color }}>
+      {text}
+    </Animated.Text>
   );
 }
 

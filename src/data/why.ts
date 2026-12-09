@@ -42,7 +42,7 @@ export const WHY_SECTIONS: WhySection[] = [
     points: [
       { text: 'When Agamemnon unfairly called him a coward in front of the army, Diomedes said nothing. He let the battle answer.' },
       { text: 'When Apollo warned him off, he stepped back. Brave, but never reckless.' },
-      { text: 'He knew when to push and when to hold. That’s why Diomedes trains by RPE — hard when it’s time, never ego.' },
+      { text: 'He knew when to push and when to hold. Strength without control is just noise.' },
     ],
   },
   {

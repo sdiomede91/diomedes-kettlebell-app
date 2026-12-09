@@ -30,6 +30,8 @@ export type SessionLog = {
   durationSec: number;
   entries: LogEntry[];
   amrapRounds?: number;
+  /** Weight moved, in kg (reps × load; see engine/volume.ts). */
+  volumeKg?: number;
   note?: string;
 };
 
@@ -209,9 +211,9 @@ export function lastWeight(sessions: SessionLog[], exerciseId: string): number |
 type ActiveState = {
   workout: Workout | null;
   meta: { scheduled: DayType; flexed: boolean } | null;
-  result: { durationSec: number } | null;
+  result: { durationSec: number; volumeKg: number; amrapRounds: number } | null;
   begin: (w: Workout, meta: { scheduled: DayType; flexed: boolean }) => void;
-  finish: (durationSec: number) => void;
+  finish: (durationSec: number, extra?: { volumeKg: number; amrapRounds: number }) => void;
   clear: () => void;
 };
 
@@ -220,7 +222,7 @@ export const useActive = create<ActiveState>()((set) => ({
   meta: null,
   result: null,
   begin: (workout, meta) => set({ workout, meta, result: null }),
-  finish: (durationSec) => set({ result: { durationSec } }),
+  finish: (durationSec, extra) => set({ result: { durationSec, volumeKg: extra?.volumeKg ?? 0, amrapRounds: extra?.amrapRounds ?? 0 } }),
   clear: () => set({ workout: null, meta: null, result: null }),
 }));
 
