@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { router } from 'expo-router';
 import { Pressable, Switch } from 'react-native';
 
 import { Meander } from '@/components/meander';
@@ -206,18 +207,17 @@ export default function Settings() {
         {msg && <T variant="small">{msg}</T>}
       </Card>
 
-      <Card style={{ gap: Space.md }}>
-        <Meander height={12} opacity={0.6} />
-        <T variant="title" style={{ textAlign: 'center' }}>
-          Why Diomedes
-        </T>
-        <T>
-          While Achilles sulked in his tent, Diomedes carried the war. He wounded Ares and Aphrodite, served as the muscle to Odysseus’s
-          brains, and sailed home without drama. Disciplined, loyal, respectful, and almost forgotten.
-        </T>
-        <T>He never needed the spotlight. Neither do you. Move in silence. Be consistent. Let the work speak.</T>
-        <Meander height={12} opacity={0.6} />
-      </Card>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/why')}>
+        <Card style={{ gap: Space.md }}>
+          <Meander height={12} opacity={0.6} />
+          <T variant="title" style={{ textAlign: 'center' }}>
+            Why Diomedes
+          </T>
+          <T style={{ textAlign: 'center' }}>While Achilles sulked in his tent, Diomedes went to work. Disciplined, steady, almost forgotten.</T>
+          <T style={{ textAlign: 'center', fontFamily: Font.semibold, color: p.accent }}>Read the story ›</T>
+          <Meander height={12} opacity={0.6} />
+        </Card>
+      </Pressable>
     </Screen>
   );
 }

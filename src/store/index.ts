@@ -65,6 +65,8 @@ type State = {
   /** Reps/load chosen per workout id, keyed by slotKey(). */
   configs: Record<string, { dateKey: string; slots: WorkoutConfig }>;
   lastPreviewDate: string | null;
+  /** The Why Diomedes story has been read once (it opens on first launch). */
+  seenWhy: boolean;
   /** Movements the user added themselves (e.g. "Dumbbell Floor Press"). */
   customExercises: Exercise[];
 
@@ -74,6 +76,7 @@ type State = {
   setSlot: (workoutId: string, dateKey: string, key: string, slot: SlotConfig) => void;
   resetConfig: (workoutId: string) => void;
   markPreviewed: (dateKey: string) => void;
+  markSeenWhy: () => void;
   updateSettings: (patch: Partial<Settings>) => void;
   setFlex: (dateKey: string, day: DayType | null) => void;
   reshuffle: (dateKey: string) => void;
@@ -102,6 +105,7 @@ export const useStore = create<State>()(
       sessions: [],
       configs: {},
       lastPreviewDate: null,
+      seenWhy: false,
       customExercises: [],
 
       addCustomExercise: (name, bodyweight, unilateral) => {
@@ -127,6 +131,7 @@ export const useStore = create<State>()(
           return { configs };
         }),
       markPreviewed: (dateKey) => set({ lastPreviewDate: dateKey }),
+      markSeenWhy: () => set({ seenWhy: true }),
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
       setFlex: (dateKey, day) =>
         set((s) => {
@@ -146,7 +151,7 @@ export const useStore = create<State>()(
           customExercises: data.customExercises ?? [],
         })),
       resetAll: () =>
-        set(() => ({ settings: DEFAULT_SETTINGS, flexOverrides: {}, shuffles: {}, sessions: [], configs: {}, lastPreviewDate: null, customExercises: [] })),
+        set(() => ({ settings: DEFAULT_SETTINGS, flexOverrides: {}, shuffles: {}, sessions: [], configs: {}, lastPreviewDate: null, seenWhy: false, customExercises: [] })),
     }),
     {
       name: 'diomedes-v1',

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
-import { useMemo, useState, type ComponentType } from 'react';
+import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { Pressable, View, type ColorValue } from 'react-native';
 
 import { BoltIcon, ChartIcon, GearIcon, KettlebellIcon, LayersIcon, ListIcon } from '@/components/icons';
@@ -27,14 +27,21 @@ export default function Home() {
   const sessions = useStore((s) => s.sessions);
   const lastPreviewDate = useStore((s) => s.lastPreviewDate);
   const markPreviewed = useStore((s) => s.markPreviewed);
+  const seenWhy = useStore((s) => s.seenWhy);
   const hydrated = useHydrated();
+  const p = usePalette();
   const [preview, setPreview] = useState(false);
   /** Open the workout screen on another day (tomorrow, or a tap on the week). */
   const openDay = (date: string) => router.push({ pathname: '/workout', params: { date } });
   const tomorrow = addDays(today, 1);
 
-  // The preview opens by itself the first time the app is opened each day.
-  const autoOpen = hydrated && !!workout && lastPreviewDate !== today;
+  // First launch: the Why Diomedes story comes first.
+  useEffect(() => {
+    if (hydrated && !seenWhy) router.replace({ pathname: '/why', params: { first: '1' } });
+  }, [hydrated, seenWhy]);
+
+  // The preview opens by itself the first time the app is opened each day (after the story has been read).
+  const autoOpen = hydrated && seenWhy && !!workout && lastPreviewDate !== today;
   const closePreview = () => {
     setPreview(false);
     markPreviewed(today);
@@ -61,10 +68,12 @@ export default function Home() {
     <Screen>
       {/* Header */}
       <Row style={{ justifyContent: 'space-between' }}>
-        <Row gap={Space.sm}>
-          <Image source={require('@/assets/brand/logo.png')} style={{ width: 40, height: 40, borderRadius: 20 }} />
-          <T style={{ fontFamily: Font.display, fontSize: 18, letterSpacing: 3 }}>DIOMEDES</T>
-        </Row>
+        <Pressable accessibilityRole="button" accessibilityLabel="Why Diomedes" onPress={() => router.push('/why')} hitSlop={8}>
+          <Row gap={Space.sm}>
+            <Image source={require('@/assets/brand/logo.png')} style={{ width: 40, height: 40, borderRadius: 20 }} />
+            <T style={{ fontFamily: Font.display, fontSize: 18, letterSpacing: 3 }}>DIOMEDES</T>
+          </Row>
+        </Pressable>
         <View style={{ alignItems: 'flex-end' }}>
           <T variant="label">Streak</T>
           <T style={{ fontFamily: Font.display, fontSize: 20 }}>{streak}</T>
@@ -134,6 +143,10 @@ export default function Home() {
           </Pressable>
         ))}
       </View>
+
+      <Pressable accessibilityRole="button" onPress={() => router.push('/why')} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: Space.sm }}>
+        <T style={{ fontFamily: Font.display, fontSize: 15, letterSpacing: 1.5, color: p.textMuted }}>Why Diomedes ›</T>
+      </Pressable>
 
       {workout && (
         <PreviewSheet
