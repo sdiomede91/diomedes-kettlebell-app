@@ -313,7 +313,7 @@ function SectionCard({ workout, block: b, index, config }: { workout: Workout; b
         if (!original || !c) return null;
         const ex = (c.exerciseId && getExercise(c.exerciseId)) || original;
         const swapped = ex.id !== original.id;
-        const ld = formatLoad(c.load, unit, settings.bodyweight);
+        const ld = formatLoad(c.load, unit, settings.bodyweight, ex.id);
         const last = ei === b.exercises.length - 1;
         return (
           <View key={`${e.exerciseId}-${ei}`} style={{ flexDirection: 'row', gap: Space.md }}>

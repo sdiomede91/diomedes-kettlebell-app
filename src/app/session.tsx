@@ -31,8 +31,12 @@ import {
   type Phase,
   type TimerState,
 } from "@/engine/timer";
-import { shortLoad } from "@/engine/config";
+import { shortLoad, type Load } from "@/engine/config";
+import { LoadSheet } from "@/components/load-sheet";
+import { SelectSheet } from "@/components/sheet";
 import {
+  overrideFrom,
+  type Override,
   formatVolume,
   phaseVolumeKg,
   roundVolumeKg,
@@ -109,20 +113,49 @@ function Player() {
   // Weight moved: finished work phases (skipped timed work doesn't count) + finisher rounds.
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
   const [amrapRounds, setAmrapRounds] = useState(0);
-  const amrapRoundKg = useMemo(
-    () =>
-      workout.blocks
-        .filter((b) => b.format === "AMRAP")
-        .reduce((a, b) => a + roundVolumeKg(b), 0),
-    [workout],
-  );
+  // Changes made mid-workout: per phase (sets, minutes) and per AMRAP movement.
+  const [overrides, setOverrides] = useState<Record<number, Override>>({});
+  const [amrapOverrides, setAmrapOverrides] = useState<
+    Record<number, Override>
+  >({});
+  const [editing, setEditing] = useState<{
+    kind: "reps" | "load";
+    phaseIdx?: number;
+    amrapIdx?: number;
+  } | null>(null);
+  const bw = settings.bodyweight;
+  const amrapBlock = workout.blocks.find((b) => b.format === "AMRAP");
+  const amrapRoundKg = amrapBlock
+    ? roundVolumeKg(amrapBlock, bw, amrapOverrides)
+    : 0;
   const tracksWeight = useMemo(
-    () => amrapRoundKg > 0 || phases.some((ph) => phaseVolumeKg(ph) > 0),
-    [phases, amrapRoundKg],
+    () =>
+      (amrapBlock ? roundVolumeKg(amrapBlock, bw) > 0 : false) ||
+      phases.some((ph) => phaseVolumeKg(ph, bw) > 0),
+    [phases, amrapBlock, bw],
   );
   const movedKg =
-    sessionVolumeKg(phases, state.index, state.done, skipped) +
+    sessionVolumeKg(phases, state.index, state.done, skipped, bw, overrides) +
     amrapRounds * amrapRoundKg;
+  /** Reps and load for a phase, after any change made during the workout. */
+  const eff = (i: number): { reps?: string; load?: Load } => ({
+    reps: overrides[i]?.reps ?? phases[i]?.reps,
+    load: overrides[i]?.load ?? phases[i]?.load,
+  });
+  const amrapEff = (i: number) => ({
+    reps: amrapOverrides[i]?.reps ?? amrapBlock?.exercises[i]?.reps,
+    load: amrapOverrides[i]?.load ?? amrapBlock?.exercises[i]?.load,
+  });
+  /** What was actually used last for each movement — fills in the log screen. */
+  const usedNow = () => {
+    const used: Record<string, { reps?: string; load?: Load }> = {};
+    phases.forEach((ph, i) => {
+      if (ph.kind === "work" && ph.exerciseIds.length === 1)
+        used[ph.exerciseIds[0]] = eff(i);
+    });
+    amrapBlock?.exercises.forEach((e, i) => (used[e.exerciseId] = amrapEff(i)));
+    return used;
+  };
 
   // Tick
   useEffect(() => {
@@ -130,7 +163,7 @@ function Player() {
       const t = Date.now();
       setNow(t);
       setState((s) => advance(s, phases, t));
-    }, 200);
+    }, 100);
     return () => clearInterval(id);
   }, [phases]);
 
@@ -166,7 +199,11 @@ function Player() {
   useEffect(() => {
     if (!state.done) return;
     cue("done");
-    finish(realSec(state, Date.now()), { volumeKg: movedKg, amrapRounds });
+    finish(realSec(state, Date.now()), {
+      volumeKg: movedKg,
+      amrapRounds,
+      used: usedNow(),
+    });
     router.replace("/complete");
   }, [state.done]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -278,15 +315,34 @@ function Player() {
         {amrap ? (
           <View style={{ gap: 2 }}>
             <T variant="label">Each round</T>
-            {phase.exerciseIds.map((id, i) => (
-              <T key={id} variant="heading">
-                {workout.blocks[phase.blockIndex].exercises[i].reps} ·{" "}
-                {getExercise(id)?.name ?? id}
-                {workout.blocks[phase.blockIndex].exercises[i].load
-                  ? ` · ${shortLoad(workout.blocks[phase.blockIndex].exercises[i].load!, unit)}`
-                  : ""}
-              </T>
-            ))}
+            {phase.exerciseIds.map((id, i) => {
+              const e = amrapEff(i);
+              return (
+                <View key={id} style={{ gap: 4, paddingVertical: 4 }}>
+                  <T variant="heading">{getExercise(id)?.name ?? id}</T>
+                  <Row gap={Space.sm}>
+                    <EditPill
+                      text={
+                        e.reps
+                          ? `${e.reps}${/\d$/.test(e.reps) ? " reps" : ""}`
+                          : "Reps"
+                      }
+                      label={`Change reps for ${getExercise(id)?.name}`}
+                      onPress={() => setEditing({ kind: "reps", amrapIdx: i })}
+                    />
+                    {e.load ? (
+                      <EditPill
+                        text={shortLoad(e.load, unit)}
+                        label={`Change load for ${getExercise(id)?.name}`}
+                        onPress={() =>
+                          setEditing({ kind: "load", amrapIdx: i })
+                        }
+                      />
+                    ) : null}
+                  </Row>
+                </View>
+              );
+            })}
           </View>
         ) : (
           <View style={{ alignItems: "center", gap: 2 }}>
@@ -296,20 +352,33 @@ function Player() {
             <T variant="title" style={{ textAlign: "center" }}>
               {ex?.name ?? ""}
             </T>
-            {phase.kind === "work" &&
-              (phase.reps || phase.switchSides || phase.load) && (
-                <T variant="muted">
-                  {[
-                    phase.reps
-                      ? `${phase.reps}${/\d$/.test(phase.reps) ? " reps" : ""}`
-                      : "",
-                    phase.load ? shortLoad(phase.load, unit) : "",
-                    phase.switchSides ? "switch sides at the beep" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </T>
-              )}
+            {showIdx >= 0 && (eff(showIdx).reps || eff(showIdx).load) ? (
+              <Row gap={Space.sm} style={{ marginTop: 6 }}>
+                <EditPill
+                  text={
+                    eff(showIdx).reps
+                      ? `${eff(showIdx).reps}${/\d$/.test(eff(showIdx).reps!) ? " reps" : ""}`
+                      : "Reps"
+                  }
+                  label="Change reps"
+                  onPress={() =>
+                    setEditing({ kind: "reps", phaseIdx: showIdx })
+                  }
+                />
+                {eff(showIdx).load ? (
+                  <EditPill
+                    text={shortLoad(eff(showIdx).load!, unit)}
+                    label="Change load"
+                    onPress={() =>
+                      setEditing({ kind: "load", phaseIdx: showIdx })
+                    }
+                  />
+                ) : null}
+              </Row>
+            ) : null}
+            {phase.kind === "work" && phase.switchSides ? (
+              <T variant="muted">switch sides at the beep</T>
+            ) : null}
           </View>
         )}
 
@@ -357,8 +426,10 @@ function Player() {
         {upNext && (
           <T variant="muted" style={{ textAlign: "center" }}>
             Next: {getExercise(upNext.exerciseIds[0])?.name}
-            {upNext.reps ? ` · ${upNext.reps}` : ""}
-            {upNext.load ? ` · ${shortLoad(upNext.load, unit)}` : ""}
+            {eff(upNextIdx).reps ? ` · ${eff(upNextIdx).reps}` : ""}
+            {eff(upNextIdx).load
+              ? ` · ${shortLoad(eff(upNextIdx).load!, unit)}`
+              : ""}
           </T>
         )}
 
@@ -426,6 +497,43 @@ function Player() {
         {tracksWeight ? <Moved kg={movedKg} unit={unit} /> : null}
       </View>
 
+      {editing ? (
+        <EditSheets
+          editing={editing}
+          onClose={() => setEditing(null)}
+          exerciseId={
+            editing.amrapIdx !== undefined
+              ? amrapBlock!.exercises[editing.amrapIdx].exerciseId
+              : phases[editing.phaseIdx!].exerciseIds[0]
+          }
+          context={
+            editing.amrapIdx !== undefined
+              ? amrapBlock!.title
+              : phases[editing.phaseIdx!].blockTitle
+          }
+          current={
+            editing.amrapIdx !== undefined
+              ? amrapEff(editing.amrapIdx)
+              : eff(editing.phaseIdx!)
+          }
+          original={
+            editing.amrapIdx !== undefined
+              ? amrapBlock!.exercises[editing.amrapIdx].reps
+              : phases[editing.phaseIdx!].reps
+          }
+          onChange={(change) => {
+            if (editing.amrapIdx !== undefined) {
+              const k = editing.amrapIdx;
+              setAmrapOverrides((o) => ({ ...o, [k]: { ...o[k], ...change } }));
+            } else {
+              setOverrides((o) =>
+                overrideFrom(phases, editing.phaseIdx!, change, o),
+              );
+            }
+          }}
+        />
+      ) : null}
+
       {confirmExit && (
         <View
           style={{
@@ -456,6 +564,7 @@ function Player() {
               onPress={() => {
                 finish(realSec(state, Date.now()), {
                   volumeKg: movedKg,
+                  used: usedNow(),
                   amrapRounds,
                 });
                 router.replace("/complete");
@@ -478,6 +587,123 @@ function Player() {
         </View>
       )}
     </View>
+  );
+}
+
+/** A small tappable "8 reps ✎" chip for changing reps or load mid-workout. */
+function EditPill({
+  text,
+  label,
+  onPress,
+}: {
+  text: string;
+  label: string;
+  onPress: () => void;
+}) {
+  const p = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: p.border,
+        backgroundColor: pressed ? p.surfaceAlt : "transparent",
+      })}
+    >
+      <T style={{ fontFamily: Font.semibold, fontSize: 15 }}>{text}</T>
+      <T style={{ fontSize: 13, color: p.textMuted }}>✎</T>
+    </Pressable>
+  );
+}
+
+const REP_CHOICES = Array.from({ length: 40 }, (_, i) => i + 1);
+
+/** The setup screen's reps and load pickers, reused mid-workout. */
+function EditSheets({
+  editing,
+  onClose,
+  exerciseId,
+  context,
+  current,
+  original,
+  onChange,
+}: {
+  editing: { kind: "reps" | "load" };
+  onClose: () => void;
+  exerciseId: string;
+  context: string;
+  current: { reps?: string; load?: Load };
+  original?: string;
+  onChange: (change: Override) => void;
+}) {
+  const settings = useStore((s) => s.settings);
+  const update = useStore((s) => s.updateSettings);
+  const ex = getExercise(exerciseId);
+  if (!ex) return null;
+  const perSide = ex.unilateral || !!original?.includes("/side");
+  const label = (n: number) => (perSide ? `${n}/side` : String(n));
+  if (editing.kind === "reps") {
+    const cur =
+      current.reps?.match(/^\d+/) && !/[–-]/.test(current.reps)
+        ? Number(current.reps.match(/^\d+/)![0])
+        : null;
+    return (
+      <SelectSheet
+        visible
+        onClose={onClose}
+        title="Reps you did"
+        subtitle={`${ex.name} · ${context} · from now on`}
+        sections={[
+          {
+            options: [
+              ...(original && original !== current.reps
+                ? [{ value: -1, label: `${original} (as planned)` }]
+                : []),
+              ...REP_CHOICES.map((n) => ({
+                value: n,
+                label: perSide ? `${n} per side` : String(n),
+              })),
+            ],
+          },
+        ]}
+        isSelected={(n) => n === cur}
+        onSelect={(n) => onChange({ reps: n === -1 ? original : label(n) })}
+        custom={{
+          label: "Other",
+          suffix: perSide ? "per side" : "reps",
+          onSubmit: (n) => onChange({ reps: label(n) }),
+        }}
+      />
+    );
+  }
+  return (
+    <LoadSheet
+      visible
+      onClose={onClose}
+      exercise={ex}
+      context={`${context} · from now on`}
+      value={
+        current.load ?? {
+          kind: "bell",
+          value: settings.bells[settings.unit][0] ?? 16,
+          unit: settings.unit,
+        }
+      }
+      onChange={(l) => onChange({ load: l })}
+      unit={settings.unit}
+      onUnit={(u) => update({ unit: u })}
+      owned={settings.bells[settings.unit]}
+      bodyweight={settings.bodyweight}
+    />
   );
 }
 
@@ -515,7 +741,7 @@ function FlashValue({
   }, [v]);
   const color = v.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
   return (
-    <Animated.Text style={{ fontFamily: Font.display, fontSize: 22, color }}>
+    <Animated.Text style={{ fontFamily: Font.display, fontSize: 22, lineHeight: 30, color }}>
       {text}
     </Animated.Text>
   );

@@ -5,7 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { WeightUnit } from '@/data/bells';
 import { makeCustomExercise, registerCustomExercises, type Exercise, type Level } from '@/data/exercises';
-import type { Bodyweight, SlotConfig, WorkoutConfig } from '@/engine/config';
+import type { Bodyweight, Load, SlotConfig, WorkoutConfig } from '@/engine/config';
 import { addDays, todayKey } from '@/engine/date';
 import { DEFAULT_ROTATION } from '@/engine/rotation';
 import type { DayType, Rotation, SessionLength, TrainingDayType, Workout } from '@/engine/types';
@@ -211,9 +211,15 @@ export function lastWeight(sessions: SessionLog[], exerciseId: string): number |
 type ActiveState = {
   workout: Workout | null;
   meta: { scheduled: DayType; flexed: boolean } | null;
-  result: { durationSec: number; volumeKg: number; amrapRounds: number } | null;
+  result: {
+    durationSec: number;
+    volumeKg: number;
+    amrapRounds: number;
+    /** Reps and load actually used last for each movement (after mid-workout changes). */
+    used: Record<string, { reps?: string; load?: Load }>;
+  } | null;
   begin: (w: Workout, meta: { scheduled: DayType; flexed: boolean }) => void;
-  finish: (durationSec: number, extra?: { volumeKg: number; amrapRounds: number }) => void;
+  finish: (durationSec: number, extra?: { volumeKg: number; amrapRounds: number; used?: Record<string, { reps?: string; load?: Load }> }) => void;
   clear: () => void;
 };
 
@@ -222,7 +228,8 @@ export const useActive = create<ActiveState>()((set) => ({
   meta: null,
   result: null,
   begin: (workout, meta) => set({ workout, meta, result: null }),
-  finish: (durationSec, extra) => set({ result: { durationSec, volumeKg: extra?.volumeKg ?? 0, amrapRounds: extra?.amrapRounds ?? 0 } }),
+  finish: (durationSec, extra) =>
+    set({ result: { durationSec, volumeKg: extra?.volumeKg ?? 0, amrapRounds: extra?.amrapRounds ?? 0, used: extra?.used ?? {} } }),
   clear: () => set({ workout: null, meta: null, result: null }),
 }));
 

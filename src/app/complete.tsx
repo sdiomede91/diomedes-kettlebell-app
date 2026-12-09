@@ -45,18 +45,26 @@ function CompleteInner() {
   const owned = settings.bells[settings.unit];
   // Pre-fill from what was chosen on the setup screen (applyConfig put it on each exercise).
   const initialWeight = (r: (typeof rows)[number]): number | undefined => {
+    const usedLoad = result.used[r.exerciseId]?.load;
+    if (usedLoad) return usedLoad.kind === 'bell' ? roundWeight(convert(usedLoad.value, usedLoad.unit, settings.unit)) : undefined;
     if (r.load) return r.load.kind === 'bell' ? roundWeight(convert(r.load.value, r.load.unit, settings.unit)) : undefined;
     return lastWeight(sessions, r.exerciseId) ?? owned[1] ?? owned[0];
   };
   const [entries, setEntries] = useState<Record<string, LogEntry>>(() =>
     Object.fromEntries(
-      rows.map((r) => [r.exerciseId, { exerciseId: r.exerciseId, weight: initialWeight(r), unit: settings.unit, reps: r.reps }]),
+      rows.map((r) => [r.exerciseId, { exerciseId: r.exerciseId, weight: initialWeight(r), unit: settings.unit, reps: result.used[r.exerciseId]?.reps ?? r.reps }]),
     ),
   );
   const chipsFor = (w?: number) => (w !== undefined && !owned.includes(w) ? [...owned, w].sort((a, b) => a - b) : owned);
   const [amrapRounds, setAmrapRounds] = useState(result.amrapRounds);
   // Live total minus the rounds counted during the session, plus whatever the stepper says now.
-  const amrapRoundKg = useMemo(() => workout.blocks.filter((b) => b.format === 'AMRAP').reduce((a, b) => a + roundVolumeKg(b), 0), [workout]);
+  // Per-round weight with the changes made during the session.
+  const amrapRoundKg = useMemo(() => {
+    const b = workout.blocks.find((x) => x.format === 'AMRAP');
+    if (!b) return 0;
+    const used = Object.fromEntries(b.exercises.map((e, i) => [i, result.used[e.exerciseId] ?? {}]));
+    return roundVolumeKg(b, settings.bodyweight, used);
+  }, [workout, result.used, settings.bodyweight]);
   const volumeKg = Math.max(0, result.volumeKg + (amrapRounds - result.amrapRounds) * amrapRoundKg);
   const [note, setNote] = useState('');
 
@@ -71,7 +79,7 @@ function CompleteInner() {
       durationSec: result.durationSec,
       entries: Object.values(entries),
       amrapRounds: hasAmrap ? amrapRounds : undefined,
-      volumeKg: volumeKg > 0 ? Math.round(volumeKg) : undefined,
+      volumeKg: volumeKg > 0 ? volumeKg : undefined,
       note: note.trim() || undefined,
     });
     clear();

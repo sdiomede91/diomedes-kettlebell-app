@@ -3,7 +3,7 @@
  * a session starts. Pure functions only — no React, no storage.
  */
 import { BELLS, type WeightUnit } from '@/data/bells';
-import { getExercise, type Exercise } from '@/data/exercises';
+import { bwPercentFor, getExercise, type Exercise } from '@/data/exercises';
 
 import type { BlockExercise, Workout } from './types';
 
@@ -78,7 +78,7 @@ export function bodyweightPercent(load: Load, bw?: Bodyweight): number | null {
 }
 
 /** Main label for a load in the display unit, plus an optional secondary line. */
-export function formatLoad(load: Load, unit: WeightUnit, bw?: Bodyweight): { main: string; sub?: string } {
+export function formatLoad(load: Load, unit: WeightUnit, bw?: Bodyweight, exerciseId?: string): { main: string; sub?: string } {
   const other: WeightUnit = unit === 'kg' ? 'lb' : 'kg';
   if (load.kind === 'bell') {
     const v = roundWeight(convert(load.value, load.unit, unit));
@@ -86,8 +86,16 @@ export function formatLoad(load: Load, unit: WeightUnit, bw?: Bodyweight): { mai
     const x = load.count === 2 ? '2 × ' : '';
     return { main: `${x}${v} ${unit}`, sub: `≈ ${x}${o} ${other}` };
   }
-  const pct = bodyweightPercent(load, bw);
   const extra = load.extra ? roundWeight(convert(load.extra, load.unit, unit)) : 0;
+  const ex = exerciseId ? getExercise(exerciseId) : undefined;
+  if (ex) {
+    // "~64% BW" and, with your bodyweight known, roughly what one rep moves.
+    const share = bwPercentFor(ex);
+    const main = extra ? `~${share}% BW + ${extra} ${unit}` : `~${share}% BW`;
+    const moved = bw ? roundWeight(convert(bw.value, bw.unit, unit) * (share / 100) + extra) : null;
+    return { main, sub: moved !== null ? `≈ ${moved} ${unit}` : undefined };
+  }
+  const pct = bodyweightPercent(load, bw);
   const main = extra ? `BW + ${extra} ${unit}` : 'Bodyweight';
   return { main, sub: pct !== null ? `${pct}% BW` : undefined };
 }

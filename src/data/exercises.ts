@@ -23,6 +23,8 @@ export type Exercise = {
   unilateral: boolean;
   /** Done without a bell by default — load shows as a % of bodyweight. */
   bodyweight?: boolean;
+  /** Share of bodyweight a rep moves (push-up ≈ 64). Used for weight moved; see bwPercentFor(). */
+  bwPercent?: number;
   /** false = never chosen by the automatic generator (e.g. dumbbell work); still in the catalog and Swap. */
   generate?: boolean;
   summary: string;
@@ -297,6 +299,7 @@ export const EXERCISES: Exercise[] = [
     level: 'base',
     unilateral: false,
     bodyweight: true,
+    bwPercent: 64,
     summary: 'Hands on the handles for a deeper push-up and a stronger grip.',
     cues: ['Body is one plank', 'Chest between the hands', 'Elbows back, not out'],
     mistakes: ['Hips sagging', 'Half reps'],
@@ -309,6 +312,7 @@ export const EXERCISES: Exercise[] = [
     level: 'base',
     unilateral: false,
     bodyweight: true,
+    bwPercent: 64,
     generate: false,
     summary: 'Hands on the floor, body in one line. The oldest press there is.',
     cues: ['Body is one plank', 'Chest to a fist from the floor', 'Elbows at about 45°'],
@@ -537,6 +541,18 @@ export function registerCustomExercises(list: Exercise[]) {
 /** Catalog movement or one of the user's own. */
 export function getExercise(id: string): Exercise | undefined {
   return EXERCISE_BY_ID[id] ?? CUSTOM[id];
+}
+
+/** How much of your bodyweight one rep moves, in %. Your own movements get a best guess from the name. */
+export function bwPercentFor(ex: Exercise): number {
+  if (ex.bwPercent !== undefined) return ex.bwPercent;
+  const n = ex.name.toLowerCase();
+  if (/pull|chin|muscle/.test(n)) return 100;
+  if (/dip/.test(n)) return 95;
+  if (/squat|lunge|step|pistol/.test(n)) return 70;
+  if (/inverted|ring row|bodyweight row|australian/.test(n)) return 50;
+  if (/push|press/.test(n)) return 64;
+  return 65;
 }
 
 export function slugify(name: string): string {

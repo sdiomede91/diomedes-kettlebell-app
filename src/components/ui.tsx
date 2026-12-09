@@ -29,7 +29,20 @@ export function T({ variant = 'body', style, color, ...rest }: TextProps & { var
     label: { fontFamily: Font.semibold, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', color: p.textMuted },
     small: { fontFamily: Font.medium, fontSize: 12, color: p.textMuted },
   };
-  return <Text {...rest} style={[base[variant], color ? { color } : null, style]} />;
+  const merged = StyleSheet.flatten([base[variant], color ? { color } : null, style]);
+  return <Text {...rest} style={[merged, cinzelRoom(merged)]} />;
+}
+
+/**
+ * Cinzel's tall capitals get clipped at the top on iOS when the line is tight
+ * (big numbers like "25" or "10,680 LB"). Give every Cinzel line a little room.
+ */
+export function cinzelRoom(st: TextStyle | null | undefined): TextStyle | null {
+  if (!st || (st.fontFamily !== Font.display && st.fontFamily !== Font.displaySemi)) return null;
+  const size = st.fontSize ?? 14;
+  const need = Math.round(size * 1.32);
+  if (typeof st.lineHeight === 'number' && st.lineHeight >= need) return null;
+  return { lineHeight: need, paddingTop: Math.max(1, Math.round(size * 0.04)) };
 }
 
 export function Screen({ children, scroll = true, style }: { children: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle> }) {
@@ -159,7 +172,7 @@ export function PageHeader({ title, subtitle, right }: { title: string; subtitle
         </Pressable>
         {right}
       </Row>
-      <Text style={{ fontFamily: Font.display, fontSize: 28, letterSpacing: 1.5, color: p.text }}>{title}</Text>
+      <Text style={{ fontFamily: Font.display, fontSize: 28, lineHeight: 38, letterSpacing: 1.5, color: p.text }}>{title}</Text>
       {subtitle ? <Text style={{ fontFamily: Font.body, fontSize: 14, color: p.textMuted }}>{subtitle}</Text> : null}
     </View>
   );

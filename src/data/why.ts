@@ -8,6 +8,13 @@ export type WhySection = { numeral: string; title: string; body?: string[]; poin
 
 export const WHY_TAGLINE = 'The hero who just did the work.';
 
+/** The last words on the page, set large before the button. */
+export const WHY_CLOSING = [
+  'Everyone wants to be the main character.',
+  'Be the one who gets cut from the story — because you never messed up.',
+  'The people counting on you were never let down.',
+];
+
 export const WHY_SECTIONS: WhySection[] = [
   {
     numeral: 'I',

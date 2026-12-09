@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Meander } from '@/components/meander';
 import { Button, Row, T } from '@/components/ui';
-import { WHY_SECTIONS, WHY_TAGLINE, type WhySection } from '@/data/why';
+import { WHY_CLOSING, WHY_SECTIONS, WHY_TAGLINE, type WhySection } from '@/data/why';
 import { useStore } from '@/store';
 import { Font, Space, usePalette } from '@/theme';
 
@@ -57,6 +57,17 @@ export default function Why() {
               {i < WHY_SECTIONS.length - 1 ? <View style={{ height: 1, backgroundColor: p.border, marginHorizontal: Space.xl }} /> : null}
             </View>
           ))}
+
+          <Meander height={12} opacity={0.5} />
+
+          {/* Closing statement */}
+          <View style={{ gap: Space.md, paddingVertical: Space.md }}>
+            {WHY_CLOSING.map((line) => (
+              <T key={line} style={{ fontFamily: Font.display, fontSize: 22, lineHeight: 32, textAlign: 'center' }}>
+                {line}
+              </T>
+            ))}
+          </View>
 
           <Meander height={12} opacity={0.5} />
 
