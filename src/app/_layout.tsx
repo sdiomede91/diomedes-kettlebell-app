@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { startMembership } from '@/lib/membership';
 import { Palettes } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -17,6 +18,11 @@ export default function RootLayout() {
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();
   }, [loaded]);
+
+  // Ask the store who's a member, once, at launch.
+  useEffect(() => {
+    startMembership();
+  }, []);
 
   if (!loaded) return null;
 
@@ -34,6 +40,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="workout" />
         <Stack.Screen name="why" />
+        <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
         <Stack.Screen name="session" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="complete" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
       </Stack>

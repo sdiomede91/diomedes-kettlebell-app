@@ -11,6 +11,8 @@ import { DEFAULT_ROTATION, WEEKDAY_SHORT } from '@/engine/rotation';
 import { DAY_SHORT, type DayType, type Rotation, type SessionLength } from '@/engine/types';
 import { BELLS, type WeightUnit } from '@/data/bells';
 import { convert } from '@/engine/config';
+import { manage, restore, storeEnabled, useMembership } from '@/lib/membership';
+import { membershipLine } from '@/lib/membership-rules';
 import { useStore } from '@/store';
 import { dayColor, Font, Space, usePalette } from '@/theme';
 
@@ -69,6 +71,8 @@ export default function Settings() {
   return (
     <Screen>
       <PageHeader overline="Your setup" title="Settings" />
+
+      <MembershipCard />
 
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
@@ -250,5 +254,38 @@ function Step({ label, onPress, onLongPress }: { label: string; onPress: () => v
       style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: p.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
       <T style={{ fontSize: 22, fontFamily: Font.semibold }}>{label}</T>
     </Pressable>
+  );
+}
+
+/** Your plan, when it renews, and the two things the stores ask us to offer: manage and restore. */
+function MembershipCard() {
+  const p = usePalette();
+  const { membership } = useMembership();
+  const [note, setNote] = useState<string | null>(null);
+  const member = membership.status === 'trial' || membership.status === 'active';
+  return (
+    <Card style={{ gap: Space.sm }}>
+      <T variant="label">Membership</T>
+      <T style={{ fontFamily: Font.display, fontSize: 18, letterSpacing: 1 }}>{membershipLine(membership)}</T>
+      {member ? (
+        <Button title="Manage subscription" kind="secondary" onPress={manage} />
+      ) : membership.status === 'none' ? (
+        <Button title="Start 7 days free" onPress={() => router.push('/paywall')} />
+      ) : null}
+      {storeEnabled ? (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={async () => setNote((await restore()) ? 'Membership restored.' : 'No membership found for this account.')}
+          style={{ alignSelf: 'center', paddingVertical: 4 }}>
+          <T style={{ fontFamily: Font.medium, fontSize: 14, color: p.textMuted }}>Restore purchases</T>
+        </Pressable>
+      ) : null}
+      {note ? (
+        <T variant="small" style={{ textAlign: 'center' }} color={p.accent}>
+          {note}
+        </T>
+      ) : null}
+    </Card>
   );
 }

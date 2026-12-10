@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Meander } from '@/components/meander';
 import { Button, Row, T } from '@/components/ui';
 import { WHY_CLOSING, WHY_SECTIONS, WHY_TAGLINE, type WhySection } from '@/data/why';
+import { storeEnabled } from '@/lib/membership';
 import { useStore } from '@/store';
 import { Font, Space, usePalette } from '@/theme';
 
@@ -19,7 +20,9 @@ export default function Why() {
 
   const done = () => {
     markSeenWhy();
-    if (isFirst || !router.canGoBack()) router.replace('/');
+    // First launch: the free week comes next.
+    if (isFirst) router.replace(storeEnabled ? '/paywall' : '/');
+    else if (!router.canGoBack()) router.replace('/');
     else router.back();
   };
 

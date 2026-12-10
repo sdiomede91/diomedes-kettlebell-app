@@ -16,6 +16,7 @@ import { applyConfig, formatLoad, isRange, slotKey, slotRepsLabel, swapSlot, typ
 import { fromDateKey, todayKey } from '@/engine/date';
 import { DAY_LABEL, type Block, type Workout } from '@/engine/types';
 import { daysAround } from '@/lib/days';
+import { useMembership } from '@/lib/membership';
 import { roman } from '@/lib/roman';
 import { rpeHint } from '@/lib/rpe';
 import { isWorkoutKind, kindLabel, useWorkout, type WorkoutKind } from '@/lib/use-today';
@@ -49,12 +50,15 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
   const resetConfig = useStore((s) => s.resetConfig);
   const reshuffle = useStore((s) => s.reshuffle);
   const begin = useActive((s) => s.begin);
+  const { canTrain } = useMembership();
   const [preview, setPreview] = useState(false);
 
   const isToday = date === today;
   const weekday = fromDateKey(date).toLocaleDateString(undefined, { weekday: 'long' });
   const start = () => {
     if (!workout) return;
+    // After the free week, workouts open the membership screen instead.
+    if (!canTrain) return router.push('/paywall');
     begin(applyConfig(workout, config), { scheduled, flexed });
     router.push('/session');
   };
@@ -104,7 +108,7 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
       {workout ? (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: insets.bottom + Space.md, backgroundColor: p.bg }}>
           <Button
-            title={isToday ? '▶  Begin' : date > today ? `Opens ${weekday}` : `${weekday} · past`}
+            title={isToday ? (canTrain ? '▶  Begin' : 'Begin · join to train') : date > today ? `Opens ${weekday}` : `${weekday} · past`}
             disabled={!isToday}
             onPress={start}
             style={{ maxWidth: 608, width: '100%', alignSelf: 'center' }}

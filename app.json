@@ -2,14 +2,18 @@
   "expo": {
     "name": "Diomedes",
     "slug": "diomedes",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "diomedes",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.diomedes.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +26,8 @@
       "package": "com.diomedes.app",
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "versionCode": 1
     },
     "web": {
       "output": "single",
@@ -59,6 +64,10 @@
     "extra": {
       "eas": {
         "projectId": "813c5f40-e699-447d-8b9c-086556725b70"
+      },
+      "revenuecat": {
+        "ios": "",
+        "android": ""
       }
     },
     "owner": "sdiomede91",
