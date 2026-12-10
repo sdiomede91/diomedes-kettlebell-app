@@ -1,15 +1,15 @@
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
-import { useEffect, useMemo, useState, type ComponentType } from 'react';
-import { Pressable, View, type ColorValue } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 
-import { BoltIcon, ChartIcon, GearIcon, KettlebellIcon, LayersIcon, ListIcon } from '@/components/icons';
 import { PreviewSheet } from '@/components/preview-sheet';
 import { Row, Screen, T } from '@/components/ui';
 import { addDays, fromDateKey } from '@/engine/date';
 import { scheduledDay, WEEKDAY_SHORT } from '@/engine/rotation';
 import { currentStreak } from '@/engine/streak';
 import { DAY_LABEL } from '@/engine/types';
+import { roman } from '@/lib/roman';
 import { QUICK_MINUTES, useToday, useWorkout } from '@/lib/use-today';
 import { useHydrated, useStore } from '@/store';
 import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
@@ -19,7 +19,9 @@ const HERO_BG = '#1B2A44';
 const HERO_FG = '#F1EBDD';
 const HERO_MUTED = '#A9B6CC';
 
-type Tile = { title: string; sub: string; bg: string; href: Href; Icon: ComponentType<{ size?: number; color: ColorValue }> };
+// Each card's own colour, kept as a thin rule under its numeral.
+type Tile = { title: string; sub: string; accent: string; href: Href };
+const FRAME = 'rgba(241,235,221,0.22)';
 
 export default function Home() {
   const { today, day, scheduled, flexed, workout, config } = useToday();
@@ -56,12 +58,12 @@ export default function Home() {
   const doneToday = completed.has(today);
 
   const tiles: Tile[] = [
-    { title: 'Today', sub: workout ? workout.name : 'Rest day', bg: '#2E4A6B', href: '/workout', Icon: KettlebellIcon },
-    { title: 'Quick', sub: `${QUICK_MINUTES} minutes`, bg: '#8A5A2B', href: { pathname: '/workout', params: { kind: 'quick' } }, Icon: BoltIcon },
-    { title: 'Workouts', sub: 'Any body part', bg: '#4F6B3A', href: '/workouts', Icon: LayersIcon },
-    { title: 'Exercises', sub: 'Every movement', bg: '#5A4A78', href: '/catalog', Icon: ListIcon },
-    { title: 'History', sub: `${sessions.length} sessions`, bg: '#7A2E2A', href: '/log', Icon: ChartIcon },
-    { title: 'Settings', sub: 'Bells, rotation', bg: '#4B5563', href: '/settings', Icon: GearIcon },
+    { title: 'Today', sub: workout ? workout.name : 'Rest day', accent: '#8FA8CC', href: '/workout' },
+    { title: 'Quick', sub: `${QUICK_MINUTES} minutes`, accent: '#C9945A', href: { pathname: '/workout', params: { kind: 'quick' } } },
+    { title: 'Workouts', sub: 'Any body part', accent: '#8FAF73', href: '/workouts' },
+    { title: 'Exercises', sub: 'Every movement', accent: '#A893C9', href: '/catalog' },
+    { title: 'History', sub: `${sessions.length} sessions`, accent: '#C46A5E', href: '/log' },
+    { title: 'Settings', sub: 'Bells, rotation', accent: '#A9B1BD', href: '/settings' },
   ];
 
   return (
@@ -114,7 +116,7 @@ export default function Home() {
 
       {/* Categories */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm }}>
-        {tiles.map((t) => (
+        {tiles.map((t, i) => (
           <Pressable
             key={t.title}
             accessibilityRole="button"
@@ -123,23 +125,26 @@ export default function Home() {
             style={({ pressed }) => ({
               flexBasis: '47%',
               flexGrow: 1,
-              height: 96,
-              borderRadius: Radius.lg,
-              backgroundColor: t.bg,
-              padding: Space.md,
-              justifyContent: 'space-between',
-              overflow: 'hidden',
+              height: 104,
+              borderRadius: Radius.md,
+              backgroundColor: HERO_BG,
+              padding: 5,
               opacity: pressed ? 0.85 : 1,
               transform: [{ scale: pressed ? 0.98 : 1 }],
             })}>
-            <View style={{ position: 'absolute', right: 12, top: 12, opacity: 0.45 }}>
-              <t.Icon size={34} color={HERO_FG} />
+            {/* A plaque: thin inset frame, numeral and its colour rule, then the name */}
+            <View style={{ flex: 1, borderWidth: 1, borderColor: FRAME, borderRadius: Radius.md - 3, paddingHorizontal: 12, paddingVertical: 10, justifyContent: 'space-between' }}>
+              <View style={{ gap: 5 }}>
+                <T style={{ fontFamily: Font.display, fontSize: 13, letterSpacing: 2, color: HERO_MUTED }}>{roman(i + 1)}</T>
+                <View style={{ width: 18, height: 2, borderRadius: 1, backgroundColor: t.accent }} />
+              </View>
+              <View>
+                <T style={{ fontFamily: Font.display, fontSize: 19, letterSpacing: 1, color: HERO_FG }}>{t.title}</T>
+                <T numberOfLines={1} style={{ fontFamily: Font.medium, fontSize: 12, color: HERO_MUTED }}>
+                  {t.sub}
+                </T>
+              </View>
             </View>
-            <View style={{ flex: 1 }} />
-            <T style={{ fontFamily: Font.display, fontSize: 19, letterSpacing: 1, color: HERO_FG }}>{t.title}</T>
-            <T numberOfLines={1} style={{ fontFamily: Font.medium, fontSize: 12, color: HERO_FG, opacity: 0.75 }}>
-              {t.sub}
-            </T>
           </Pressable>
         ))}
       </View>
