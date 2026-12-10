@@ -10,7 +10,7 @@ import { DAY_LABEL } from '@/engine/types';
 import { convert, roundWeight } from '@/engine/config';
 import { formatVolume } from '@/engine/volume';
 import { useStore, type SessionLog } from '@/store';
-import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
+import { dayColor, Font, Space, usePalette } from '@/theme';
 
 export default function Log() {
   const p = usePalette();
@@ -41,20 +41,22 @@ export default function Log() {
 
   return (
     <Screen>
-      <PageHeader title="History" subtitle="Private. Seen by no one but you." />
+      <PageHeader overline="Your record" title="History" subtitle="Private. Seen by no one but you." />
 
-      <Row gap={Space.sm}>
-        <Stat label="Streak" value={streak} />
-        <Stat label="Longest" value={best} />
-        <Stat label="Sessions" value={sessions.length} />
-        <Stat label="Minutes" value={totalMin} />
-      </Row>
-      {totalKg > 0 ? (
-        <Row style={{ justifyContent: 'space-between', backgroundColor: p.surface, borderRadius: Radius.md, borderWidth: 1, borderColor: p.border, padding: Space.md }}>
-          <T variant="label">Total moved</T>
-          <T style={{ fontFamily: Font.display, fontSize: 22 }}>{formatVolume(totalKg, unit)}</T>
+      {/* One tablet: four numbers set between thin rules, the total under them. */}
+      <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: p.border, paddingVertical: Space.md, gap: Space.md }}>
+        <Row gap={0}>
+          <Stat label="Streak" value={streak} />
+          <Stat label="Longest" value={best} rule />
+          <Stat label="Sessions" value={sessions.length} rule />
+          <Stat label="Minutes" value={totalMin} rule />
         </Row>
-      ) : null}
+        {totalKg > 0 ? (
+          <T style={{ fontFamily: Font.display, fontSize: 18, letterSpacing: 1, textAlign: 'center' }}>
+            {formatVolume(totalKg, unit)} <T style={{ fontFamily: Font.body, fontStyle: 'italic', fontSize: 15, color: p.textMuted }}>moved in all</T>
+          </T>
+        ) : null}
+      </View>
 
       <Calendar sessions={sessions} />
 
@@ -94,11 +96,11 @@ export default function Log() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value, rule }: { label: string; value: number; rule?: boolean }) {
   const p = usePalette();
   return (
-    <View style={{ flex: 1, backgroundColor: p.surface, borderRadius: Radius.md, borderWidth: 1, borderColor: p.border, paddingVertical: Space.md, alignItems: 'center', gap: 2 }}>
-      <T style={{ fontFamily: Font.display, fontSize: 24 }}>{value}</T>
+    <View style={{ flex: 1, alignItems: 'center', gap: 2, borderLeftWidth: rule ? 1 : 0, borderLeftColor: p.border }}>
+      <T style={{ fontFamily: Font.display, fontSize: 26 }}>{value}</T>
       <T variant="label" style={{ fontSize: 10 }}>
         {label}
       </T>

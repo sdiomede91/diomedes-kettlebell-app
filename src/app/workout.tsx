@@ -3,8 +3,10 @@ import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EditPill } from '@/components/edit-pill';
 import { ChevronIcon, ShuffleIcon, SwapIcon } from '@/components/icons';
 import { LoadSheet } from '@/components/load-sheet';
+import { Meander } from '@/components/meander';
 import { PreviewSheet } from '@/components/preview-sheet';
 import { SelectSheet } from '@/components/sheet';
 import { SwapSheet } from '@/components/swap-sheet';
@@ -14,14 +16,15 @@ import { applyConfig, formatLoad, isRange, slotKey, slotRepsLabel, swapSlot, typ
 import { fromDateKey, todayKey } from '@/engine/date';
 import { DAY_LABEL, type Block, type Workout } from '@/engine/types';
 import { daysAround } from '@/lib/days';
+import { roman } from '@/lib/roman';
 import { rpeHint } from '@/lib/rpe';
 import { isWorkoutKind, kindLabel, useWorkout, type WorkoutKind } from '@/lib/use-today';
 import { useActive, useStore } from '@/store';
-import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
+import { dayColor, Font, Space, usePalette } from '@/theme';
 
 const REP_OPTIONS: (number | null)[] = [null, ...Array.from({ length: 30 }, (_, i) => i + 1)];
-const DAY_W = 76;
-const DAY_GAP = 10;
+const DAY_W = 56;
+const DAY_GAP = 4;
 
 type Open = { kind: 'reps' | 'load' | 'swap'; block: Block; exerciseId: string } | null;
 
@@ -61,15 +64,13 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + Space.sm, paddingBottom: 130 }}>
         <View style={{ maxWidth: 640, width: '100%', alignSelf: 'center' }}>
-          {/* Breadcrumb */}
-          <Pressable accessibilityRole="button" accessibilityLabel="Back to Home" onPress={back} hitSlop={10} style={{ paddingHorizontal: Space.md, paddingBottom: Space.md, alignSelf: 'flex-start' }}>
-            <Row gap={6}>
-              <T style={{ fontFamily: Font.medium, fontSize: 22, color: p.textMuted, marginTop: -2 }}>‹</T>
-              <T style={{ fontFamily: Font.medium, fontSize: 16, color: p.textMuted }}>Home</T>
-              <T style={{ fontFamily: Font.medium, fontSize: 16, color: p.border }}>/</T>
-              <T style={{ fontFamily: Font.display, fontSize: 18, letterSpacing: 1 }}>{kind === 'today' ? 'Workout' : kindLabel(kind, day)}</T>
-            </Row>
-          </Pressable>
+          {/* Back, with a small label for where you are */}
+          <Row style={{ paddingHorizontal: Space.md, paddingBottom: Space.md }} gap={Space.md}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Back to Home" onPress={back} hitSlop={12}>
+              <T style={{ fontFamily: Font.medium, fontSize: 26, color: p.textMuted, marginTop: -4 }}>‹</T>
+            </Pressable>
+            <T variant="label">{kind === 'today' ? 'The week' : kindLabel(kind, day)}</T>
+          </Row>
 
           {kind === 'today' ? <DayStrip today={today} selected={date} /> : null}
 
@@ -90,7 +91,7 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
                   Rest
                 </T>
                 <T variant="muted" style={{ textAlign: 'center', maxWidth: 280 }}>
-                  Recover, walk, sleep. Want to move anyway? Use Quick or Workouts from Home.
+                  Recover, walk, sleep. Want to move anyway? Use Short Form or Workouts from Home.
                 </T>
               </View>
             )}
@@ -127,13 +128,12 @@ function DayStrip({ today, selected }: { today: string; selected: string }) {
       horizontal
       showsHorizontalScrollIndicator={false}
       // Open with yesterday peeking in from the left.
-      contentOffset={{ x: DAY_W * 0.55, y: 0 }}
+      contentOffset={{ x: DAY_W * 0.5, y: 0 }}
       contentContainerStyle={{ paddingHorizontal: Space.md, gap: DAY_GAP }}>
       {days.map((d) => {
         const sel = d.date === selected;
         const rest = d.type === 'rest';
-        const bg = rest ? p.surfaceAlt : dayColor(d.type, p);
-        const fg = rest ? p.textMuted : p.bg;
+        const past = d.date < today && !sel;
         return (
           <Pressable
             key={d.date}
@@ -141,24 +141,24 @@ function DayStrip({ today, selected }: { today: string; selected: string }) {
             accessibilityState={{ selected: sel }}
             accessibilityLabel={`${d.weekday} ${d.dayOfMonth}, ${d.label}`}
             onPress={() => router.setParams({ date: d.date })}
-            style={{ alignItems: 'center', gap: 6 }}>
+            style={{ width: DAY_W, alignItems: 'center', gap: 6, opacity: past ? 0.45 : 1 }}>
+            <T style={{ fontFamily: Font.medium, fontSize: 11, letterSpacing: 1.5, color: sel ? p.text : p.textMuted }}>{d.date === today ? 'TODAY' : d.weekday}</T>
             <View
               style={{
-                width: DAY_W,
-                height: 84,
-                borderRadius: Radius.lg,
-                backgroundColor: bg,
+                width: 46,
+                height: 46,
+                borderRadius: 23,
+                borderWidth: sel ? 1.5 : 0,
+                borderColor: p.text,
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: d.date < today && !sel ? 0.55 : 1,
               }}>
-              <T style={{ fontFamily: Font.semibold, fontSize: 12, letterSpacing: 1, color: fg }}>{d.weekday}</T>
-              <T style={{ fontFamily: Font.display, fontSize: 24, lineHeight: 30, color: fg }}>{d.dayOfMonth}</T>
-              <T numberOfLines={1} style={{ fontFamily: Font.medium, fontSize: 11, color: fg, opacity: 0.85 }}>
-                {d.label}
-              </T>
+              <T style={{ fontFamily: Font.display, fontSize: 22, lineHeight: 30, color: sel ? p.text : p.textMuted }}>{d.dayOfMonth}</T>
             </View>
-            <View style={{ width: 28, height: 3, borderRadius: 2, backgroundColor: sel ? p.text : 'transparent' }} />
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: rest ? 'transparent' : dayColor(d.type, p), borderWidth: rest ? 1 : 0, borderColor: p.border }} />
+            <T numberOfLines={1} style={{ fontFamily: Font.medium, fontSize: 10, color: p.textMuted }}>
+              {d.type === 'rest' ? 'Rest' : d.label === 'Today' ? DAY_LABEL[d.type].split(' ')[0] : d.label.split(' ')[0]}
+            </T>
           </Pressable>
         );
       })}
@@ -195,19 +195,21 @@ function Header({ workout, onInfo, onShuffle, onReset }: { workout: Workout; onI
   );
 }
 
-function sectionTag(b: Block) {
-  if (b.format === 'SETS') return { kind: 'SETS', right: `${b.rounds} ROUNDS` };
-  if (b.format === 'EMOM') return { kind: 'EMOM', right: `${b.rounds} MIN` };
-  if (b.format === 'AMRAP') return { kind: 'AMRAP', right: `${Math.round(b.workSec / 60)} MIN` };
-  return { kind: 'CIRCUIT', right: `${b.rounds} ${b.rounds === 1 ? 'ROUND' : 'ROUNDS'}` };
+/** "Every minute · 24 min" — how the section runs, in one line. */
+function sectionLine(b: Block) {
+  const n = b.exercises.length;
+  if (b.format === 'SETS') return `${b.rounds} rounds, one set of each · rest ${(b.rest ?? '1–2 min').replace(/ between rounds$/, '')}`;
+  if (b.format === 'EMOM') return n > 1 ? `Every minute, ${n} movements in turn · ${b.rounds} min` : `Every minute on the minute · ${b.rounds} min`;
+  if (b.format === 'AMRAP') return `As many rounds as you can · ${Math.round(b.workSec / 60)} min`;
+  return `${b.rounds} ${b.rounds === 1 ? 'round' : 'rounds'} · ${b.workSec}s on${b.restSec ? ` / ${b.restSec}s off` : ''}`;
 }
 
-function sectionSummary(b: Block) {
-  const n = b.exercises.length;
-  if (b.format === 'SETS') return `One set of each · rest ${(b.rest ?? '1–2 min').replace(/ between rounds$/, '')}`;
-  if (b.format === 'EMOM') return n > 1 ? `${n} movements · one each minute` : 'Every minute on the minute';
-  if (b.format === 'AMRAP') return `As many rounds as possible · ${n} movements`;
-  return `${b.rounds} ${b.rounds === 1 ? 'round' : 'rounds'} · ${b.workSec}s on${b.restSec ? ` / ${b.restSec}s off` : ''}`;
+/** "20 reps", "8–10 reps", "6 / side", "30s", "Full interval". */
+function repsPill(label: string) {
+  if (label === '—') return 'Full interval';
+  if (label.endsWith('/side')) return `${label.replace('/side', '')} / side`;
+  if (/^\d+(–\d+)?$/.test(label)) return `${label} reps`;
+  return label;
 }
 
 /** One section per page: swipe, tap the arrows, or tap a dot. */
@@ -275,7 +277,6 @@ function SectionCard({ workout, block: b, index, config }: { workout: Workout; b
   const unit = settings.unit;
   const owned = settings.bells[unit];
   const ctx = { sessions, unit, bells: owned };
-  const tag = sectionTag(b);
 
   const openKey = open ? slotKey(open.block.id, open.exerciseId) : '';
   const openSlot = open ? config[openKey] : undefined;
@@ -284,28 +285,21 @@ function SectionCard({ workout, block: b, index, config }: { workout: Workout; b
   const save = (slot: NonNullable<typeof openSlot>) => setSlot(workout.id, workout.dateKey, openKey, slot);
 
   return (
-    <View style={{ borderWidth: 1, borderColor: p.border, borderRadius: Radius.lg, paddingHorizontal: Space.md, paddingTop: Space.md, paddingBottom: Space.sm }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <View style={{ backgroundColor: p.surfaceAlt, borderRadius: Radius.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
-          <T variant="label" style={{ color: p.text }}>
-            #{index + 1} | {b.title}
-          </T>
-        </View>
-        <T variant="label">
-          {tag.kind} · {tag.right}
+    <View style={{ paddingTop: Space.sm, paddingBottom: Space.sm }}>
+      {/* I · Full Body, then how the section runs */}
+      <View style={{ alignItems: 'center', gap: 4, paddingBottom: Space.md }}>
+        <T style={{ fontFamily: Font.display, fontSize: 20, letterSpacing: 2, textAlign: 'center' }}>
+          {roman(index + 1)} · {b.title}
         </T>
-      </Row>
-      <View style={{ height: 1, backgroundColor: p.border, marginTop: Space.md }} />
-      <View style={{ alignItems: 'center', paddingVertical: Space.md, gap: 4 }}>
-        <T variant="label" style={{ textAlign: 'center' }}>
-          {sectionSummary(b)}
-        </T>
+        <T style={{ fontFamily: Font.body, fontStyle: 'italic', fontSize: 14, color: p.textMuted, textAlign: 'center' }}>{sectionLine(b)}</T>
         {b.rpe ? (
           <T variant="small" style={{ textAlign: 'center', color: p.accent }}>
             RPE {b.rpe} · {rpeHint(b.rpe)}
           </T>
         ) : null}
       </View>
+      <Meander height={10} opacity={0.35} />
+      <View style={{ height: Space.md }} />
 
       {b.exercises.map((e, ei) => {
         const original = getExercise(e.exerciseId);
@@ -316,16 +310,11 @@ function SectionCard({ workout, block: b, index, config }: { workout: Workout; b
         const ld = formatLoad(c.load, unit, settings.bodyweight, ex.id);
         const last = ei === b.exercises.length - 1;
         return (
-          <View key={`${e.exerciseId}-${ei}`} style={{ flexDirection: 'row', gap: Space.md }}>
-            {/* Number and the dashed line joining the movements */}
-            <View style={{ alignItems: 'center', width: 30 }}>
-              <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: p.primary, alignItems: 'center', justifyContent: 'center' }}>
-                <T style={{ fontFamily: Font.semibold, fontSize: 14, color: p.onPrimary }}>{ei + 1}</T>
-              </View>
-              {last ? null : <View style={{ flex: 1, width: 0, borderLeftWidth: 1.5, borderStyle: 'dashed', borderColor: p.border, marginVertical: 4 }} />}
-            </View>
+          <View key={`${e.exerciseId}-${ei}`} style={{ flexDirection: 'row', gap: Space.md, borderTopWidth: ei === 0 ? 0 : 1, borderTopColor: p.border, paddingTop: ei === 0 ? 0 : Space.md }}>
+            {/* Numeral in the margin */}
+            <T style={{ width: 26, paddingTop: 4, fontFamily: Font.display, fontSize: 14, color: p.textMuted, textAlign: 'right' }}>{roman(ei + 1)}</T>
 
-            <View style={{ flex: 1, gap: Space.sm, paddingBottom: last ? Space.md : Space.xl }}>
+            <View style={{ flex: 1, gap: Space.sm, paddingBottom: last ? Space.sm : Space.md }}>
               <Row style={{ alignItems: 'flex-start' }}>
                 <View style={{ flex: 1, minHeight: 30, justifyContent: 'center' }}>
                   <Link href={{ pathname: '/catalog/[id]', params: { id: ex.id } }} asChild>
@@ -358,9 +347,13 @@ function SectionCard({ workout, block: b, index, config }: { workout: Workout; b
                   <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.accent }}>Swap</T>
                 </Pressable>
               </Row>
-              <Row gap={Space.sm} style={{ alignItems: 'flex-start' }}>
-                <Field label={b.format === 'INTERVAL' ? 'Reps / round' : 'Reps'} main={slotRepsLabel(c, e)} onPress={() => setOpen({ kind: 'reps', block: b, exerciseId: e.exerciseId })} />
-                <Field label="Load" main={ld.main} sub={ld.sub} onPress={() => setOpen({ kind: 'load', block: b, exerciseId: e.exerciseId })} />
+              <Row gap={Space.sm} style={{ flexWrap: 'wrap' }}>
+                <EditPill
+                  text={repsPill(slotRepsLabel(c, e))}
+                  label={`Reps for ${ex.name}: ${slotRepsLabel(c, e)}`}
+                  onPress={() => setOpen({ kind: 'reps', block: b, exerciseId: e.exerciseId })}
+                />
+                <EditPill text={ld.main} sub={ld.sub} label={`Load for ${ex.name}: ${ld.main}`} onPress={() => setOpen({ kind: 'load', block: b, exerciseId: e.exerciseId })} />
               </Row>
             </View>
           </View>
@@ -371,13 +364,13 @@ function SectionCard({ workout, block: b, index, config }: { workout: Workout; b
         <SelectSheet
           visible
           onClose={() => setOpen(null)}
-          title="Select reps"
-          subtitle={`${openEx.name} · ${open.block.title}`}
+          title="The reps"
+          subtitle={`${openEx.name} · ${open.block.title}${openEx.unilateral ? ' · per side' : ''}`}
           sections={[
             {
               options: [...REP_OPTIONS, ...(openSlot.reps !== null && openSlot.reps > 30 ? [openSlot.reps] : [])].map((r) => ({
                 value: r,
-                label: r === null ? nullRepsLabel(open.block, open.exerciseId) : openEx.unilateral ? `${r} per side` : String(r),
+                label: r === null ? nullRepsLabel(open.block, open.exerciseId) : String(r),
               })),
             },
           ]}
@@ -420,48 +413,9 @@ function SectionCard({ workout, block: b, index, config }: { workout: Workout; b
 /** The "no set number" choice: the block's rep range, or work the whole interval. */
 function nullRepsLabel(b: Block, exerciseId: string) {
   const reps = b.exercises.find((e) => e.exerciseId === exerciseId)?.reps;
-  if (isRange(reps)) return `${reps} (range)`;
+  if (isRange(reps)) return `${reps} range`;
   if (reps && /s$/.test(reps)) return `${reps} (timed)`;
-  return '— (work the full interval)';
-}
-
-function Field({ label, main, sub, onPress }: { label: string; main: string; sub?: string; onPress: () => void }) {
-  const p = usePalette();
-  return (
-    <View style={{ flex: 1, gap: 6 }}>
-      <T variant="label" style={{ fontSize: 10 }}>
-        {label}
-      </T>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${main}`}
-        onPress={onPress}
-        style={({ pressed }) => ({
-          height: 56,
-          borderWidth: 1,
-          borderColor: p.border,
-          borderRadius: Radius.md,
-          paddingHorizontal: 14,
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: pressed ? p.surfaceAlt : 'transparent',
-        })}>
-        <View style={{ flex: 1 }}>
-          <T numberOfLines={1} style={{ fontFamily: Font.display, fontSize: 19 }}>
-            {main}
-          </T>
-          {sub ? (
-            <T variant="small" numberOfLines={1}>
-              {sub}
-            </T>
-          ) : null}
-        </View>
-        <View style={{ transform: [{ rotate: '90deg' }] }}>
-          <ChevronIcon size={14} color={p.textMuted} />
-        </View>
-      </Pressable>
-    </View>
-  );
+  return 'Full interval';
 }
 
 function IconBtn({ children, onPress, label }: { children: React.ReactNode; onPress: () => void; label: string }) {

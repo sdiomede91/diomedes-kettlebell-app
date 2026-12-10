@@ -41,17 +41,17 @@ export function LoadSheet({
   bodyweight?: Bodyweight;
 }) {
   const p = usePalette();
-  const bwLabel = bodyweight ? `Bodyweight (${roundWeight(convert(bodyweight.value, bodyweight.unit, unit))} ${unit})` : 'Bodyweight';
+  const bwShown = bodyweight ? `${roundWeight(convert(bodyweight.value, bodyweight.unit, unit))} ${unit}` : undefined;
   const pct = (l: Load) => {
     const v = bodyweightPercent(l, bodyweight);
     return v === null ? undefined : `${v}%`;
   };
 
   const bwOptions = [
-    { value: { kind: 'bw', unit } as Load, label: bwLabel, detail: pct({ kind: 'bw', unit }) },
+    { value: { kind: 'bw', unit } as Load, label: 'Bodyweight', detail: bwShown },
     ...BW_EXTRA[unit].map((x) => {
       const l: Load = { kind: 'bw', extra: x, unit };
-      return { value: l, label: `BW + ${x} ${unit}`, detail: pct(l) };
+      return { value: l, label: `+${x} ${unit}`, detail: pct(l) };
     }),
   ];
   const count: 1 | 2 = value.kind === 'bell' && value.count === 2 ? 2 : 1;
@@ -59,14 +59,17 @@ export function LoadSheet({
   const bell = (v: number) => {
     const l: Load = count === 2 ? { kind: 'bell', value: v, unit, count } : { kind: 'bell', value: v, unit };
     const other: WeightUnit = unit === 'kg' ? 'lb' : 'kg';
-    return { value: l, label: `${x}${v} ${unit}`, detail: `≈ ${x}${roundWeight(convert(v, unit, other))} ${other}`, starred: owned.includes(v) };
+    return { value: l, label: `${x}${v}`, detail: `${x}${roundWeight(convert(v, unit, other))} ${other}`, starred: owned.includes(v) };
   };
 
   const sections: SelectSection<Load>[] = exercise.bodyweight
-    ? [{ options: bwOptions }, { title: 'Kettlebell', options: BELLS[unit].map(bell) }]
+    ? [
+        { title: 'Your bodyweight, or with a vest', options: bwOptions },
+        { title: `Kettlebell · ${unit}`, options: BELLS[unit].map(bell) },
+      ]
     : [
-        { title: 'Your bells', options: owned.map(bell) },
-        { title: 'All sizes', options: BELLS[unit].filter((b) => !owned.includes(b)).map(bell) },
+        { title: `Your bells · ${unit}`, options: owned.map(bell) },
+        { title: `Other weights · ${unit}`, options: BELLS[unit].filter((b) => !owned.includes(b)).map(bell) },
         { title: 'No bell', options: bwOptions.slice(0, 1) },
       ];
 
@@ -74,11 +77,11 @@ export function LoadSheet({
     <SelectSheet
       visible={visible}
       onClose={onClose}
-      title="Select load"
+      title="The weight"
       subtitle={`${exercise.name} · ${context}`}
       header={
-        <View style={{ alignItems: 'center', gap: Space.sm }}>
-          <Row gap={Space.sm} style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+        <View style={{ gap: Space.sm }}>
+          <Row gap={Space.sm} style={{ flexWrap: 'wrap' }}>
             <UnitToggle unit={unit} onChange={onUnit} />
             <Segmented
               value={count === 2 ? 'doubles' : 'single'}
@@ -101,7 +104,7 @@ export function LoadSheet({
                 router.push('/settings');
               }}>
               <T variant="small" color={p.accent}>
-                Set your bodyweight in Settings to see %
+                Set your bodyweight in Settings to count it
               </T>
             </Pressable>
           ) : null}

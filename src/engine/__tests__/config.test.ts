@@ -60,7 +60,7 @@ describe('units', () => {
     const bw = { value: 200, unit: 'lb' } as const;
     expect(bodyweightPercent({ kind: 'bw', unit: 'lb' }, bw)).toBe(100);
     expect(bodyweightPercent({ kind: 'bw', extra: 20, unit: 'lb' }, bw)).toBe(110);
-    expect(formatLoad({ kind: 'bw', extra: 20, unit: 'lb' }, 'lb', bw)).toEqual({ main: 'BW + 20 lb', sub: '110% BW' });
+    expect(formatLoad({ kind: 'bw', extra: 20, unit: 'lb' }, 'lb', bw)).toEqual({ main: 'Bodyweight +20 lb', sub: '110%' });
     expect(formatLoad({ kind: 'bw', unit: 'kg' }, 'kg')).toEqual({ main: 'Bodyweight', sub: undefined });
   });
 });

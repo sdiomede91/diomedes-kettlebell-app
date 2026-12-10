@@ -153,27 +153,24 @@ export function Divider() {
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: p.border }} />;
 }
 
-/** "‹ Home / Title" breadcrumb for screens reached from the home tiles. */
-export function PageHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+/** Back arrow and a small label, then the title in Cinzel. */
+export function PageHeader({ title, overline, subtitle, right }: { title: string; overline?: string; subtitle?: string; right?: ReactNode }) {
   const p = usePalette();
   const back = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };
   return (
-    <View style={{ gap: 4, paddingBottom: Space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.border }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to Home" onPress={back} hitSlop={10}>
-          <Row gap={6}>
-            <Text style={{ fontFamily: Font.medium, fontSize: 22, color: p.textMuted, marginTop: -2 }}>‹</Text>
-            <Text style={{ fontFamily: Font.medium, fontSize: 15, color: p.textMuted }}>Home</Text>
-            <Text style={{ fontFamily: Font.medium, fontSize: 15, color: p.border }}>/</Text>
-          </Row>
+    <View style={{ gap: 2, paddingBottom: Space.sm }}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: Space.sm }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to Home" onPress={back} hitSlop={12}>
+          <Text style={{ fontFamily: Font.medium, fontSize: 26, color: p.textMuted, marginTop: -4 }}>‹</Text>
         </Pressable>
         {right}
       </Row>
-      <Text style={{ fontFamily: Font.display, fontSize: 28, lineHeight: 38, letterSpacing: 1.5, color: p.text }}>{title}</Text>
-      {subtitle ? <Text style={{ fontFamily: Font.body, fontSize: 14, color: p.textMuted }}>{subtitle}</Text> : null}
+      {overline ? <Text style={{ fontFamily: Font.semibold, fontSize: 11, letterSpacing: 2, color: p.textMuted }}>{overline.toUpperCase()}</Text> : null}
+      <Text style={{ fontFamily: Font.display, fontSize: 30, lineHeight: 40, letterSpacing: 1.5, color: p.text }}>{title}</Text>
+      {subtitle ? <Text style={{ fontFamily: Font.body, fontStyle: 'italic', fontSize: 14, color: p.textMuted }}>{subtitle}</Text> : null}
     </View>
   );
 }

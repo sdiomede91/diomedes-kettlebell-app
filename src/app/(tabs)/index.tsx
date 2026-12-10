@@ -1,9 +1,8 @@
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
-import { useEffect, useMemo, useState, type ComponentType } from 'react';
-import { Pressable, View, type ColorValue } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 
-import { BoltIcon, ChartIcon, GearIcon, KettlebellIcon, LayersIcon, ListIcon } from '@/components/icons';
 import { PreviewSheet } from '@/components/preview-sheet';
 import { Row, Screen, T } from '@/components/ui';
 import { addDays, fromDateKey } from '@/engine/date';
@@ -19,7 +18,7 @@ const HERO_BG = '#1B2A44';
 const HERO_FG = '#F1EBDD';
 const HERO_MUTED = '#A9B6CC';
 
-type Tile = { title: string; sub: string; bg: string; href: Href; Icon: ComponentType<{ size?: number; color: ColorValue }> };
+type Entry = { num: string; title: string; sub: string; href: Href };
 
 export default function Home() {
   const { today, day, scheduled, flexed, workout, config } = useToday();
@@ -55,13 +54,12 @@ export default function Home() {
   const streak = currentStreak(completed, rotation, today);
   const doneToday = completed.has(today);
 
-  const tiles: Tile[] = [
-    { title: 'Today', sub: workout ? workout.name : 'Rest day', bg: '#2E4A6B', href: '/workout', Icon: KettlebellIcon },
-    { title: 'Quick', sub: `${QUICK_MINUTES} minutes`, bg: '#8A5A2B', href: { pathname: '/workout', params: { kind: 'quick' } }, Icon: BoltIcon },
-    { title: 'Workouts', sub: 'Any body part', bg: '#4F6B3A', href: '/workouts', Icon: LayersIcon },
-    { title: 'Exercises', sub: 'Every movement', bg: '#5A4A78', href: '/catalog', Icon: ListIcon },
-    { title: 'History', sub: `${sessions.length} sessions`, bg: '#7A2E2A', href: '/log', Icon: ChartIcon },
-    { title: 'Settings', sub: 'Bells, rotation', bg: '#4B5563', href: '/settings', Icon: GearIcon },
+  const entries: Entry[] = [
+    { num: 'I', title: 'Short Form', sub: `${QUICK_MINUTES} minutes, nothing wasted`, href: { pathname: '/workout', params: { kind: 'quick' } } },
+    { num: 'II', title: 'Workouts', sub: 'Choose by body part', href: '/workouts' },
+    { num: 'III', title: 'Exercises', sub: 'Every movement', href: '/catalog' },
+    { num: 'IV', title: 'History', sub: `${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'} on record`, href: '/log' },
+    { num: 'V', title: 'Settings', sub: 'Bells, bodyweight, rotation', href: '/settings' },
   ];
 
   return (
@@ -104,7 +102,7 @@ export default function Home() {
             Today
           </T>
           <T style={{ fontFamily: Font.display, fontSize: 32, color: HERO_FG }}>Rest</T>
-          <T style={{ fontFamily: Font.body, fontSize: 15, lineHeight: 22, color: HERO_MUTED }}>Your streak is safe. Want to move anyway? Pick Quick or Workouts.</T>
+          <T style={{ fontFamily: Font.body, fontSize: 15, lineHeight: 22, color: HERO_MUTED }}>Your streak is safe. Want to move anyway? Pick Short Form or Workouts.</T>
         </View>
       )}
 
@@ -112,34 +110,31 @@ export default function Home() {
 
       <WeekStrip today={today} onDay={openDay} />
 
-      {/* Categories */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm }}>
-        {tiles.map((t) => (
+      {/* Index: one quiet list, numbered like the chapters of a book */}
+      <View>
+        {entries.map((e, i) => (
           <Pressable
-            key={t.title}
+            key={e.title}
             accessibilityRole="button"
-            accessibilityLabel={t.title}
-            onPress={() => router.push(t.href)}
+            accessibilityLabel={e.title}
+            onPress={() => router.push(e.href)}
             style={({ pressed }) => ({
-              flexBasis: '47%',
-              flexGrow: 1,
-              height: 96,
-              borderRadius: Radius.lg,
-              backgroundColor: t.bg,
-              padding: Space.md,
-              justifyContent: 'space-between',
-              overflow: 'hidden',
-              opacity: pressed ? 0.85 : 1,
-              transform: [{ scale: pressed ? 0.98 : 1 }],
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: Space.md,
+              paddingVertical: 14,
+              borderTopWidth: i === 0 ? 0 : 1,
+              borderTopColor: p.border,
+              opacity: pressed ? 0.6 : 1,
             })}>
-            <View style={{ position: 'absolute', right: 12, top: 12, opacity: 0.45 }}>
-              <t.Icon size={34} color={HERO_FG} />
+            <T style={{ width: 34, fontFamily: Font.display, fontSize: 14, letterSpacing: 1, color: p.textMuted, textAlign: 'right' }}>{e.num}</T>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T style={{ fontFamily: Font.display, fontSize: 19, letterSpacing: 1 }}>{e.title}</T>
+              <T variant="small" color={p.textMuted} numberOfLines={1}>
+                {e.sub}
+              </T>
             </View>
-            <View style={{ flex: 1 }} />
-            <T style={{ fontFamily: Font.display, fontSize: 19, letterSpacing: 1, color: HERO_FG }}>{t.title}</T>
-            <T numberOfLines={1} style={{ fontFamily: Font.medium, fontSize: 12, color: HERO_FG, opacity: 0.75 }}>
-              {t.sub}
-            </T>
+            <T style={{ fontSize: 20, color: p.textMuted }}>›</T>
           </Pressable>
         ))}
       </View>

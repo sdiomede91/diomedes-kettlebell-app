@@ -19,7 +19,7 @@ const KINDS: { kind: TrainingDayType; blurb: string }[] = [
 export default function Workouts() {
   return (
     <Screen>
-      <PageHeader title="Workouts" subtitle="Any body part, any day." />
+      <PageHeader overline="By body part" title="Workouts" subtitle="Any body part, any day." />
       {KINDS.map((k) => (
         <WorkoutCard key={k.kind} kind={k.kind} blurb={k.blurb} />
       ))}

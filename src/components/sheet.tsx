@@ -11,7 +11,8 @@ import { Row, T } from './ui';
 type SheetProps = {
   visible: boolean;
   onClose: () => void;
-  title: string;
+  /** Omit for a sheet that sets its own heading (only the × shows). */
+  title?: string;
   subtitle?: string;
   /** Rendered under the title, above the scroll area (e.g. a unit toggle). */
   header?: ReactNode;
@@ -22,7 +23,7 @@ type SheetProps = {
   maxHeight?: number;
 };
 
-/** Bottom sheet: dimmed backdrop, handle bar, centered title, close ×. */
+/** Bottom sheet: dimmed backdrop, handle bar, a Cinzel title on the left, close ×. */
 export function Sheet({ visible, onClose, title, subtitle, header, footer, children, maxHeight = 0.85 }: SheetProps) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -55,24 +56,21 @@ export function Sheet({ visible, onClose, title, subtitle, header, footer, child
           <View style={{ alignItems: 'center', paddingTop: 10 }}>
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: p.border }} />
           </View>
-          <View style={{ paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: Space.sm, alignItems: 'center' }}>
-            <T style={{ fontFamily: Font.displaySemi, fontSize: 17, letterSpacing: 1.2, textAlign: 'center', paddingHorizontal: 40 }}>{title}</T>
+          <View style={{ paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: Space.sm, paddingRight: 56, minHeight: 36 }}>
+            {title ? <T style={{ fontFamily: Font.display, fontSize: 22, letterSpacing: 1 }}>{title}</T> : null}
             {subtitle ? (
-              <T variant="small" style={{ textAlign: 'center', marginTop: 2 }}>
-                {subtitle}
-              </T>
+              <T style={{ fontFamily: Font.body, fontStyle: 'italic', fontSize: 14, color: p.textMuted, marginTop: 2 }}>{subtitle}</T>
             ) : null}
             <Pressable
               accessibilityLabel="Close"
               accessibilityRole="button"
               onPress={onClose}
               hitSlop={12}
-              style={{ position: 'absolute', right: Space.md, top: Space.sm }}>
-              <CloseIcon color={p.text} />
+              style={{ position: 'absolute', right: Space.md, top: Space.sm + 2 }}>
+              <CloseIcon color={p.textMuted} />
             </Pressable>
           </View>
-          {header ? <View style={{ paddingHorizontal: Space.md, paddingBottom: Space.sm, alignItems: 'center' }}>{header}</View> : null}
-          <View style={{ height: 1, backgroundColor: p.border, marginHorizontal: Space.md }} />
+          {header ? <View style={{ paddingHorizontal: Space.md, paddingBottom: Space.sm, alignItems: 'flex-start' }}>{header}</View> : null}
           {children}
           {footer ? <View style={{ paddingHorizontal: Space.md, paddingTop: Space.sm, gap: Space.sm }}>{footer}</View> : null}
         </Animated.View>
@@ -84,14 +82,12 @@ export function Sheet({ visible, onClose, title, subtitle, header, footer, child
 export type SelectOption<T> = { value: T; label: string; detail?: string; starred?: boolean };
 export type SelectSection<T> = { title?: string; options: SelectOption<T>[] };
 
-const ROW_H = 54;
-const HEAD_H = 34;
 const ENTRY_H = 64;
 
 /** A free-entry row for values the list doesn't have (e.g. 40 reps, a 22.5 kg dumbbell). */
 export type CustomEntry = { label: string; suffix?: string; decimals?: boolean; onSubmit: (n: number) => void };
 
-/** A picker in a bottom sheet: list of options, ✓ on the selected one, opens scrolled to it. */
+/** A picker in a bottom sheet: round chips that wrap, the chosen one filled, opens scrolled to it. */
 export function SelectSheet<T>({
   visible,
   onClose,
@@ -115,25 +111,61 @@ export function SelectSheet<T>({
 }) {
   const p = usePalette();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-
-  // Offset of the selected row, so the list opens with it in view.
-  let y = custom ? ENTRY_H : 0;
-  let target = 0;
-  for (const s of sections) {
-    if (s.title) y += HEAD_H;
-    for (const o of s.options) {
-      if (isSelected(o.value) && !target) target = y;
-      y += ROW_H;
-    }
-  }
+  // Bring the chosen chip into view once it has been laid out.
+  const sectionY = useRef<Record<number, number>>({});
+  const scrolled = useRef(false);
 
   return (
     <Sheet visible={visible} onClose={onClose} title={title} subtitle={subtitle} header={header}>
-      <ScrollView
-        ref={scroll}
-        onLayout={() => scroll.current?.scrollTo({ y: Math.max(0, target - ROW_H * 2), animated: false })}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: Space.md }}>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: Space.md, paddingBottom: Space.md, gap: Space.md }}>
+        {sections.map((s, si) => (
+          <View key={si} style={{ gap: Space.sm }} onLayout={(e) => (sectionY.current[si] = e.nativeEvent.layout.y)}>
+            {s.title ? <T variant="label">{s.title}</T> : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {s.options.map((o, oi) => {
+                const sel = isSelected(o.value);
+                return (
+                  <Pressable
+                    key={oi}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: sel }}
+                    accessibilityLabel={o.detail ? `${o.label}, ${o.detail}` : o.label}
+                    onLayout={
+                      sel
+                        ? (e) => {
+                            if (scrolled.current) return;
+                            scrolled.current = true;
+                            const y = (sectionY.current[si] ?? 0) + e.nativeEvent.layout.y;
+                            scroll.current?.scrollTo({ y: Math.max(0, y - 120), animated: false });
+                          }
+                        : undefined
+                    }
+                    onPress={() => {
+                      onSelect(o.value);
+                      onClose();
+                    }}
+                    style={({ pressed }) => ({
+                      minWidth: 52,
+                      minHeight: 44,
+                      paddingHorizontal: 14,
+                      paddingVertical: o.detail ? 6 : 10,
+                      borderRadius: 999,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderWidth: 1,
+                      borderColor: sel ? p.primary : o.starred ? p.textMuted : p.border,
+                      backgroundColor: sel ? p.primary : pressed ? p.surfaceAlt : 'transparent',
+                    })}>
+                    <T style={{ fontFamily: Font.semibold, fontSize: 15, color: sel ? p.onPrimary : p.text }}>{o.label}</T>
+                    {o.detail ? (
+                      <T style={{ fontFamily: Font.medium, fontSize: 11, color: sel ? p.onPrimary : p.textMuted, opacity: sel ? 0.8 : 1 }}>{o.detail}</T>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ))}
         {custom ? (
           <CustomEntryRow
             entry={custom}
@@ -143,49 +175,6 @@ export function SelectSheet<T>({
             }}
           />
         ) : null}
-        {sections.map((s, si) => (
-          <View key={si}>
-            {s.title ? (
-              <View style={{ height: HEAD_H, justifyContent: 'flex-end', paddingHorizontal: Space.md, paddingBottom: 4 }}>
-                <T variant="label">{s.title}</T>
-              </View>
-            ) : null}
-            {s.options.map((o, oi) => {
-              const sel = isSelected(o.value);
-              return (
-                <Pressable
-                  key={oi}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: sel }}
-                  onPress={() => {
-                    onSelect(o.value);
-                    onClose();
-                  }}
-                  style={({ pressed }) => ({
-                    height: ROW_H,
-                    paddingHorizontal: Space.md,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    backgroundColor: sel ? p.accentSoft : pressed ? p.surfaceAlt : 'transparent',
-                  })}>
-                  <View style={{ flex: 1 }}>
-                    <T style={{ fontFamily: sel ? Font.semibold : Font.body, fontSize: 16 }}>{o.label}</T>
-                  </View>
-                  {o.detail ? (
-                    <T variant="small" style={{ marginRight: Space.md }}>
-                      {o.detail}
-                    </T>
-                  ) : null}
-                  {sel ? (
-                    <T style={{ fontSize: 18, color: p.text }}>✓</T>
-                  ) : o.starred ? (
-                    <T style={{ fontSize: 16, color: p.accent }}>★</T>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
       </ScrollView>
     </Sheet>
   );
@@ -198,7 +187,7 @@ function CustomEntryRow({ entry, onDone }: { entry: CustomEntry; onDone: (n: num
   const ok = text.trim() !== '' && Number.isFinite(n) && n > 0;
   const submit = () => ok && onDone(entry.decimals ? Math.round(n * 10) / 10 : Math.round(n));
   return (
-    <Row style={{ height: ENTRY_H, paddingHorizontal: Space.md, borderBottomWidth: 1, borderBottomColor: p.border }} gap={Space.sm}>
+    <Row style={{ height: ENTRY_H, borderTopWidth: 1, borderTopColor: p.border }} gap={Space.sm}>
       <T style={{ fontFamily: Font.semibold, fontSize: 15 }}>{entry.label}</T>
       <TextInput
         value={text}
@@ -210,6 +199,8 @@ function CustomEntryRow({ entry, onDone }: { entry: CustomEntry; onDone: (n: num
         onSubmitEditing={submit}
         style={{
           flex: 1,
+          minWidth: 0,
+          width: 40,
           textAlign: 'center',
           borderWidth: 1,
           borderColor: p.border,

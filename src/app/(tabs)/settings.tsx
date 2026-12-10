@@ -68,7 +68,7 @@ export default function Settings() {
 
   return (
     <Screen>
-      <PageHeader title="Settings" />
+      <PageHeader overline="Your setup" title="Settings" />
 
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>

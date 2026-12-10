@@ -12,6 +12,7 @@ import {
   PlayIcon,
   PrevIcon,
 } from "@/components/icons";
+import { EditPill } from "@/components/edit-pill";
 import { TimerRing } from "@/components/timer-ring";
 import { Button, Row, T } from "@/components/ui";
 import { getExercise } from "@/data/exercises";
@@ -400,6 +401,7 @@ function Player() {
             <T variant="label" color={ringColor}>
               {paused ? "Paused" : kindLabel}
             </T>
+            {tracksWeight ? <Moved kg={movedKg} unit={unit} /> : null}
           </TimerRing>
           {amrap ? (
             <Pressable
@@ -493,8 +495,6 @@ function Player() {
             </RoundButton>
           </Row>
         )}
-
-        {tracksWeight ? <Moved kg={movedKg} unit={unit} /> : null}
       </View>
 
       {editing ? (
@@ -591,39 +591,6 @@ function Player() {
 }
 
 /** A small tappable "8 reps ✎" chip for changing reps or load mid-workout. */
-function EditPill({
-  text,
-  label,
-  onPress,
-}: {
-  text: string;
-  label: string;
-  onPress: () => void;
-}) {
-  const p = usePalette();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      hitSlop={6}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        paddingVertical: 6,
-        paddingHorizontal: 12,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: p.border,
-        backgroundColor: pressed ? p.surfaceAlt : "transparent",
-      })}
-    >
-      <T style={{ fontFamily: Font.semibold, fontSize: 15 }}>{text}</T>
-      <T style={{ fontSize: 13, color: p.textMuted }}>✎</T>
-    </Pressable>
-  );
-}
 
 const REP_CHOICES = Array.from({ length: 40 }, (_, i) => i + 1);
 
@@ -661,7 +628,7 @@ function EditSheets({
         visible
         onClose={onClose}
         title="Reps you did"
-        subtitle={`${ex.name} · ${context} · from now on`}
+        subtitle={`${ex.name} · ${context}${perSide ? " · per side" : ""} · from now on`}
         sections={[
           {
             options: [
@@ -670,7 +637,7 @@ function EditSheets({
                 : []),
               ...REP_CHOICES.map((n) => ({
                 value: n,
-                label: perSide ? `${n} per side` : String(n),
+                label: String(n),
               })),
             ],
           },
@@ -707,17 +674,15 @@ function EditSheets({
   );
 }
 
-/** Bottom-corner running total of weight moved. Flashes the accent colour when it goes up. */
+/** Running total of weight moved, set inside the timer ring. Flashes the accent colour when it goes up. */
 function Moved({ kg, unit }: { kg: number; unit: WeightUnit }) {
   const p = usePalette();
   const text = formatVolume(kg, unit);
   return (
-    <View
-      style={{ flexDirection: "row", alignItems: "baseline", gap: Space.sm }}
-    >
-      <T variant="label">Moved</T>
+    <View style={{ alignItems: "center", marginTop: Space.sm }}>
       {/* Re-keyed on each change so the flash replays. */}
       <FlashValue key={text} text={text} from={p.accent} to={p.text} />
+      <T style={{ fontFamily: Font.body, fontStyle: "italic", fontSize: 12, color: p.textMuted }}>moved</T>
     </View>
   );
 }
@@ -741,7 +706,7 @@ function FlashValue({
   }, [v]);
   const color = v.interpolate({ inputRange: [0, 1], outputRange: [from, to] });
   return (
-    <Animated.Text style={{ fontFamily: Font.display, fontSize: 22, lineHeight: 30, color }}>
+    <Animated.Text style={{ fontFamily: Font.display, fontSize: 18, lineHeight: 26, color }}>
       {text}
     </Animated.Text>
   );

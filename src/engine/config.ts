@@ -89,21 +89,21 @@ export function formatLoad(load: Load, unit: WeightUnit, bw?: Bodyweight, exerci
   const extra = load.extra ? roundWeight(convert(load.extra, load.unit, unit)) : 0;
   const ex = exerciseId ? getExercise(exerciseId) : undefined;
   if (ex) {
-    // "~64% BW" and, with your bodyweight known, roughly what one rep moves.
+    // "Bodyweight" over "64% · 50 kg": the share of you one rep moves, and roughly how much that is.
     const share = bwPercentFor(ex);
-    const main = extra ? `~${share}% BW + ${extra} ${unit}` : `~${share}% BW`;
+    const main = extra ? `Bodyweight +${extra} ${unit}` : 'Bodyweight';
     const moved = bw ? roundWeight(convert(bw.value, bw.unit, unit) * (share / 100) + extra) : null;
-    return { main, sub: moved !== null ? `≈ ${moved} ${unit}` : undefined };
+    return { main, sub: moved !== null ? `${share}% · ${moved} ${unit}` : `${share}% of you` };
   }
   const pct = bodyweightPercent(load, bw);
-  const main = extra ? `BW + ${extra} ${unit}` : 'Bodyweight';
-  return { main, sub: pct !== null ? `${pct}% BW` : undefined };
+  const main = extra ? `Bodyweight +${extra} ${unit}` : 'Bodyweight';
+  return { main, sub: pct !== null ? `${pct}%` : undefined };
 }
 
-/** Compact one-line label, e.g. for the session player: "16 kg", "BW", "BW + 8 kg". */
+/** Compact one-line label, e.g. for the session player: "16 kg", "Bodyweight", "Bodyweight +8 kg". */
 export function shortLoad(load: Load, unit: WeightUnit): string {
   if (load.kind === 'bell') return `${load.count === 2 ? '2×' : ''}${roundWeight(convert(load.value, load.unit, unit))} ${unit}`;
-  return load.extra ? `BW + ${roundWeight(convert(load.extra, load.unit, unit))} ${unit}` : 'BW';
+  return load.extra ? `Bodyweight +${roundWeight(convert(load.extra, load.unit, unit))} ${unit}` : 'Bodyweight';
 }
 
 function lastLogged(sessions: { entries: LoggedEntry[] }[], exerciseId: string, fallbackUnit: WeightUnit): Load | undefined {

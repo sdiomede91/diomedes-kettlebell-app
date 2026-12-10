@@ -34,7 +34,7 @@ export default function Catalog() {
 
   return (
     <Screen>
-      <PageHeader title="Exercises" subtitle={`${EXERCISES.length} movements · ${filmed} filmed`} />
+      <PageHeader overline="The library" title="Exercises" subtitle={`${EXERCISES.length} movements · ${filmed} filmed`} />
 
       <TextInput
         value={q}
