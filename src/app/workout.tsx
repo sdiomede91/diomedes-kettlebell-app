@@ -91,7 +91,7 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
                   Rest
                 </T>
                 <T variant="muted" style={{ textAlign: 'center', maxWidth: 280 }}>
-                  Recover, walk, sleep. Want to move anyway? Use Short Form or Workouts from Home.
+                  Recover, walk, sleep. Want to move anyway? Use Quick or Workouts from Home.
                 </T>
               </View>
             )}
