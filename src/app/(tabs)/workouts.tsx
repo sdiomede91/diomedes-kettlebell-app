@@ -23,7 +23,9 @@ export default function Workouts() {
       {KINDS.map((k) => (
         <WorkoutCard key={k.kind} kind={k.kind} blurb={k.blurb} />
       ))}
-      <WorkoutCard kind="quick" blurb="Fifteen minutes. No excuses." />
+      <Pressable accessibilityRole="button" onPress={() => router.push('/quick')} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: Space.sm }}>
+        <T style={{ fontFamily: Font.semibold, fontSize: 15 }}>Short on time? Quick workouts →</T>
+      </Pressable>
     </Screen>
   );
 }

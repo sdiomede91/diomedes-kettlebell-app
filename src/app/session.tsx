@@ -16,6 +16,7 @@ import { EditPill } from "@/components/edit-pill";
 import { TimerRing } from "@/components/timer-ring";
 import { Button, Row, T } from "@/components/ui";
 import { getExercise } from "@/data/exercises";
+import { motivationFor, type Motivation } from "@/data/motivation";
 import { videoFor } from "@/data/videos";
 import {
   advance,
@@ -46,7 +47,7 @@ import {
 import type { WeightUnit } from "@/data/bells";
 import { useCues } from "@/lib/cues";
 import { useActive, useStore } from "@/store";
-import { Font, Radius, Space, usePalette } from "@/theme";
+import { Font, Space, usePalette } from "@/theme";
 
 function fmt(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -109,7 +110,8 @@ function Player() {
     );
   };
   const [now, setNow] = useState(() => Date.now());
-  const [confirmExit, setConfirmExit] = useState(false);
+  // Discard needs a second tap so it can't be hit by accident.
+  const [discardArmed, setDiscardArmed] = useState(false);
 
   // Weight moved: finished work phases (skipped timed work doesn't count) + finisher rounds.
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
@@ -209,6 +211,23 @@ function Player() {
   }, [state.done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const paused = state.pausedAt !== null;
+  const doPause = () => setState((s) => pause(s, Date.now()));
+  const doResume = () => {
+    const t = Date.now();
+    if (state.pausedAt !== null) pausedMs.current += t - state.pausedAt;
+    setState((s) => resume(s, t));
+    setDiscardArmed(false);
+  };
+  const endAndLog = () => {
+    finish(realSec(state, Date.now()), {
+      volumeKg: movedKg,
+      used: usedNow(),
+      amrapRounds,
+      endedEarly: true,
+    });
+    router.replace("/complete");
+  };
+  const words = settings.words !== false;
   // A self-paced set counts up and waits for "Set done".
   const open = !!phase.open && !state.done;
   const progress = open ? 1 : 1 - rem / (phase.durationSec * 1000);
@@ -277,7 +296,7 @@ function Player() {
         <Row style={{ justifyContent: "space-between" }}>
           <Pressable
             accessibilityLabel="End session"
-            onPress={() => setConfirmExit(true)}
+            onPress={doPause}
             hitSlop={12}
           >
             <CloseIcon color={p.text} />
@@ -435,9 +454,14 @@ function Player() {
           </T>
         )}
 
+        {/* A line to carry you through the rest. Quiet during work. */}
+        {words && phase.kind !== "work" && !open ? (
+          <Words line={motivationFor(workout.seed, state.index)} />
+        ) : null}
+
         {/* Controls */}
         {open ? (
-          <Row style={{ justifyContent: "center" }} gap={Space.lg}>
+          <Row style={{ justifyContent: "center" }} gap={Space.md}>
             <RoundButton label="Previous" onPress={goBack}>
               <PrevIcon color={p.text} />
             </RoundButton>
@@ -465,6 +489,9 @@ function Player() {
                 ✓ Set done
               </T>
             </Pressable>
+            <RoundButton label="Pause" onPress={doPause}>
+              <PauseIcon color={p.text} />
+            </RoundButton>
           </Row>
         ) : (
           <Row style={{ justifyContent: "center" }} gap={Space.xl}>
@@ -474,15 +501,7 @@ function Player() {
             <RoundButton
               big
               label={paused ? "Resume" : "Pause"}
-              onPress={() => {
-                const t = Date.now();
-                if (state.pausedAt === null) {
-                  setState((s) => pause(s, t));
-                } else {
-                  pausedMs.current += t - state.pausedAt;
-                  setState((s) => resume(s, t));
-                }
-              }}
+              onPress={paused ? doResume : doPause}
             >
               {paused ? (
                 <PlayIcon color={p.onPrimary} size={30} />
@@ -534,58 +553,99 @@ function Player() {
         />
       ) : null}
 
-      {confirmExit && (
+      {paused && !state.done ? (
         <View
           style={{
             position: "absolute",
             inset: 0,
-            backgroundColor: "rgba(8,12,20,0.6)",
-            justifyContent: "center",
-            padding: Space.lg,
+            backgroundColor: p.bg,
+            paddingTop: insets.top + Space.xl,
+            paddingBottom: insets.bottom + Space.lg,
+            paddingHorizontal: Space.lg,
+            justifyContent: "space-between",
           }}
         >
           <View
             style={{
-              backgroundColor: p.surface,
-              borderRadius: Radius.lg,
-              padding: Space.lg,
-              gap: Space.md,
+              alignItems: "center",
+              gap: Space.sm,
               maxWidth: 420,
               width: "100%",
               alignSelf: "center",
             }}
           >
-            <T variant="title">End session?</T>
-            <T variant="muted">
-              You can log what you did so far, or leave without saving.
-            </T>
-            <Button
-              title="Finish & log"
-              onPress={() => {
-                finish(realSec(state, Date.now()), {
-                  volumeKg: movedKg,
-                  used: usedNow(),
-                  amrapRounds,
-                });
-                router.replace("/complete");
+            <T variant="label">{phase.blockTitle}</T>
+            <T
+              style={{
+                fontFamily: Font.display,
+                fontSize: 40,
+                lineHeight: 52,
+                letterSpacing: 2,
+                color: p.text,
               }}
+            >
+              Paused
+            </T>
+            <T variant="muted" style={{ textAlign: "center" }}>
+              {fmt(elapsedTotal * 1000)} in
+              {tracksWeight ? ` · ${formatVolume(movedKg, unit)} moved` : ""}
+            </T>
+          </View>
+
+          {words ? (
+            <Words
+              big
+              line={motivationFor(
+                workout.seed,
+                Math.floor((state.pausedAt ?? 0) / 1000),
+              )}
             />
+          ) : (
+            <View />
+          )}
+
+          <View
+            style={{
+              gap: Space.sm,
+              maxWidth: 420,
+              width: "100%",
+              alignSelf: "center",
+            }}
+          >
+            <Button title="Resume" onPress={doResume} />
             <Button
-              title="Discard"
-              kind="danger"
+              title="End & log what I did"
+              kind="ghost"
+              onPress={endAndLog}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                discardArmed ? "Tap again to discard" : "Discard session"
+              }
               onPress={() => {
+                if (!discardArmed) return setDiscardArmed(true);
                 useActive.getState().clear();
                 router.back();
               }}
-            />
-            <Button
-              title="Keep going"
-              kind="ghost"
-              onPress={() => setConfirmExit(false)}
-            />
+              hitSlop={8}
+              style={{ alignSelf: "center", padding: Space.sm }}
+            >
+              <T
+                style={{
+                  fontFamily: Font.semibold,
+                  fontSize: 14,
+                  color: p.danger,
+                }}
+              >
+                {discardArmed
+                  ? "Tap again to discard"
+                  : "Discard, don't log"}
+              </T>
+            </Pressable>
           </View>
         </View>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -748,5 +808,31 @@ function RoundButton({
     >
       {children}
     </Pressable>
+  );
+}
+
+/** One motivation line, with its source in small caps. */
+function Words({ line, big }: { line: Motivation; big?: boolean }) {
+  const p = usePalette();
+  return (
+    <View style={{ alignItems: "center", gap: 4, paddingHorizontal: Space.md }}>
+      <T
+        numberOfLines={big ? 5 : 3}
+        style={{
+          fontFamily: Font.displaySemi,
+          fontSize: big ? 20 : 15,
+          lineHeight: big ? 30 : 22,
+          textAlign: "center",
+          color: big ? p.text : p.textMuted,
+        }}
+      >
+        {line.text}
+      </T>
+      {line.source ? (
+        <T variant="label" style={{ fontSize: 11 }}>
+          {line.source}
+        </T>
+      ) : null}
+    </View>
   );
 }

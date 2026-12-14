@@ -47,6 +47,6 @@ export function applyFinisher(w: Workout, choice: FinisherChoice): Workout {
   const out: Workout = { ...w, blocks };
   out.totalSec = timelineDuration(buildTimeline(out));
   // Hand-programmed workouts keep their own words.
-  if (!w.id.startsWith('prog-')) out.about = aboutFor(out);
+  if (!w.id.startsWith('prog-') && !w.id.startsWith('quick-')) out.about = aboutFor(out);
   return out;
 }

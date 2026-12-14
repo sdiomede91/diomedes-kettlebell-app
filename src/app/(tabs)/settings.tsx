@@ -162,6 +162,7 @@ export default function Settings() {
         <ToggleRow label="Sound cues" value={settings.sound} onChange={(v) => update({ sound: v })} />
         <Divider />
         <ToggleRow label="Haptics" value={settings.haptics} onChange={(v) => update({ haptics: v })} />
+        <ToggleRow label="Words between sets" value={settings.words !== false} onChange={(v) => update({ words: v })} />
         <Divider />
         <ToggleRow label="Daily reminder" value={settings.reminder.enabled} onChange={(v) => setReminder({ enabled: v })} />
         {settings.reminder.enabled && (

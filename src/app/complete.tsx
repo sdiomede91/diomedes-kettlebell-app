@@ -80,6 +80,7 @@ function CompleteInner() {
       entries: Object.values(entries),
       amrapRounds: hasAmrap ? amrapRounds : undefined,
       volumeKg: volumeKg > 0 ? volumeKg : undefined,
+      endedEarly: result.endedEarly || undefined,
       note: note.trim() || undefined,
     });
     clear();
@@ -99,6 +100,11 @@ function CompleteInner() {
         <T variant="muted" style={{ textAlign: 'center' }}>
           {DAY_LABEL[workout.dayType]} · {mins} min{meta.flexed ? ` · flexed from ${DAY_LABEL[meta.scheduled]}` : ''}
         </T>
+        {result.endedEarly ? (
+          <T variant="label" style={{ textAlign: 'center' }}>
+            Ended early · only what you did is logged
+          </T>
+        ) : null}
         {volumeKg > 0 ? (
           <T style={{ fontFamily: Font.display, fontSize: 22, textAlign: 'center' }}>{formatVolume(volumeKg, settings.unit)} moved</T>
         ) : null}

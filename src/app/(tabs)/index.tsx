@@ -10,7 +10,8 @@ import { scheduledDay, WEEKDAY_SHORT } from '@/engine/rotation';
 import { currentStreak } from '@/engine/streak';
 import { DAY_LABEL } from '@/engine/types';
 import { roman } from '@/lib/roman';
-import { QUICK_MINUTES, useToday, useWorkout } from '@/lib/use-today';
+import { QUICK } from '@/data/quick';
+import { useToday, useWorkout } from '@/lib/use-today';
 import { useHydrated, useStore } from '@/store';
 import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
 
@@ -59,7 +60,7 @@ export default function Home() {
 
   const tiles: Tile[] = [
     { title: 'Today', sub: workout ? workout.name : 'Rest day', accent: '#8FA8CC', href: '/workout' },
-    { title: 'Quick', sub: `${QUICK_MINUTES} minutes`, accent: '#C9945A', href: { pathname: '/workout', params: { kind: 'quick' } } },
+    { title: 'Quick', sub: `${QUICK.length} short sessions`, accent: '#C9945A', href: '/quick' },
     { title: 'Workouts', sub: 'Any body part', accent: '#8FAF73', href: '/workouts' },
     { title: 'Exercises', sub: 'Every movement', accent: '#A893C9', href: '/catalog' },
     { title: 'History', sub: `${sessions.length} sessions`, accent: '#C46A5E', href: '/log' },

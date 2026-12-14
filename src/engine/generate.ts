@@ -203,7 +203,8 @@ export function generateWorkout(opts: GenerateOptions): Workout {
 }
 
 /** A hand-programmed workout (data/programmed.ts) as a normal Workout. */
-export function buildProgrammed(dateKey: string, p: ProgrammedWorkout): Workout {
+/** `id` names the workout (e.g. quick-<id>) so its setup is kept from day to day. */
+export function buildProgrammed(dateKey: string, p: ProgrammedWorkout, id = `prog-${dateKey}`): Workout {
   const blocks: Block[] = p.blocks.map((b, i) => {
     const sets = b.format === 'SETS';
     const workSec = b.format === 'EMOM' ? 60 : b.format === 'AMRAP' ? (b.workSec ?? 600) : sets ? SET_EST_SEC : (b.workSec ?? 40);
@@ -230,7 +231,7 @@ export function buildProgrammed(dateKey: string, p: ProgrammedWorkout): Workout 
     };
   });
   const workout: Workout = {
-    id: `prog-${dateKey}`,
+    id,
     dateKey,
     dayType: p.dayType,
     title: DAY_LABEL[p.dayType],

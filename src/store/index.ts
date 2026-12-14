@@ -32,6 +32,8 @@ export type SessionLog = {
   amrapRounds?: number;
   /** Weight moved, in kg (reps × load; see engine/volume.ts). */
   volumeKg?: number;
+  /** Ended before the last phase; only what was done is logged. */
+  endedEarly?: boolean;
   note?: string;
 };
 
@@ -45,6 +47,8 @@ export type Settings = {
   bodyweight?: Bodyweight;
   sound: boolean;
   haptics: boolean;
+  /** Short stoic / scripture lines during rests and pauses. Missing means on. */
+  words?: boolean;
   reminder: { enabled: boolean; hour: number; minute: number };
 };
 
@@ -223,9 +227,10 @@ type ActiveState = {
     amrapRounds: number;
     /** Reps and load actually used last for each movement (after mid-workout changes). */
     used: Record<string, { reps?: string; load?: Load }>;
+    endedEarly?: boolean;
   } | null;
   begin: (w: Workout, meta: { scheduled: DayType; flexed: boolean }) => void;
-  finish: (durationSec: number, extra?: { volumeKg: number; amrapRounds: number; used?: Record<string, { reps?: string; load?: Load }> }) => void;
+  finish: (durationSec: number, extra?: { volumeKg: number; amrapRounds: number; used?: Record<string, { reps?: string; load?: Load }>; endedEarly?: boolean }) => void;
   clear: () => void;
 };
 
@@ -235,7 +240,7 @@ export const useActive = create<ActiveState>()((set) => ({
   result: null,
   begin: (workout, meta) => set({ workout, meta, result: null }),
   finish: (durationSec, extra) =>
-    set({ result: { durationSec, volumeKg: extra?.volumeKg ?? 0, amrapRounds: extra?.amrapRounds ?? 0, used: extra?.used ?? {} } }),
+    set({ result: { durationSec, volumeKg: extra?.volumeKg ?? 0, amrapRounds: extra?.amrapRounds ?? 0, used: extra?.used ?? {}, endedEarly: extra?.endedEarly } }),
   clear: () => set({ workout: null, meta: null, result: null }),
 }));
 
