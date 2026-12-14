@@ -4,6 +4,7 @@ import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EditPill } from '@/components/edit-pill';
+import { FinisherSheet } from '@/components/finisher-sheet';
 import { ChevronIcon, ShuffleIcon, SwapIcon } from '@/components/icons';
 import { LoadSheet } from '@/components/load-sheet';
 import { Meander } from '@/components/meander';
@@ -14,6 +15,7 @@ import { Button, Row, T } from '@/components/ui';
 import { getExercise } from '@/data/exercises';
 import { applyConfig, formatLoad, isRange, slotKey, slotRepsLabel, swapSlot, type WorkoutConfig } from '@/engine/config';
 import { fromDateKey, todayKey } from '@/engine/date';
+import { finisherIndex } from '@/engine/finisher';
 import { DAY_LABEL, type Block, type Workout } from '@/engine/types';
 import { daysAround } from '@/lib/days';
 import { useMembership } from '@/lib/membership';
@@ -46,7 +48,9 @@ export default function WorkoutScreen() {
 function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: string }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { workout, config, flexed, scheduled, day, shuffleKey, programmed } = useWorkout(kind, date);
+  const { workout, config, flexed, scheduled, day, shuffleKey, programmed, finisherChoice } = useWorkout(kind, date);
+  const setFinisher = useStore((s) => s.setFinisher);
+  const [finisherOpen, setFinisherOpen] = useState(false);
   const resetConfig = useStore((s) => s.resetConfig);
   const reshuffle = useStore((s) => s.reshuffle);
   const begin = useActive((s) => s.begin);
@@ -87,7 +91,12 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
                   onShuffle={!programmed && date >= today ? () => reshuffle(shuffleKey) : undefined}
                   onReset={() => resetConfig(workout.id)}
                 />
-                <Sections key={workout.id} workout={workout} config={config} />
+                <Sections key={workout.id} workout={workout} config={config} onSwapFinisher={() => setFinisherOpen(true)} />
+                {finisherIndex(workout) < 0 ? (
+                  <Pressable accessibilityRole="button" onPress={() => setFinisherOpen(true)} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: Space.sm }}>
+                    <T style={{ fontFamily: Font.semibold, fontSize: 14, color: p.accent }}>+ Add a finisher</T>
+                  </Pressable>
+                ) : null}
               </>
             ) : (
               <View style={{ paddingVertical: Space.xxl, alignItems: 'center', gap: Space.sm }}>
@@ -115,6 +124,8 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
           />
         </View>
       ) : null}
+
+      <FinisherSheet visible={finisherOpen} onClose={() => setFinisherOpen(false)} current={finisherChoice} onPick={(c) => setFinisher(shuffleKey, c)} />
 
       {workout ? <PreviewSheet visible={preview} onClose={() => setPreview(false)} workout={workout} config={config} dayLabel={isToday ? undefined : weekday} /> : null}
     </View>
@@ -217,7 +228,7 @@ function repsPill(label: string) {
 }
 
 /** One section per page: swipe, tap the arrows, or tap a dot. */
-function Sections({ workout, config }: { workout: Workout; config: WorkoutConfig }) {
+function Sections({ workout, config, onSwapFinisher }: { workout: Workout; config: WorkoutConfig; onSwapFinisher: () => void }) {
   const p = usePalette();
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
@@ -262,7 +273,7 @@ function Sections({ workout, config }: { workout: Workout; config: WorkoutConfig
           }}>
           {workout.blocks.map((b, i) => (
             <View key={b.id} style={{ width }}>
-              <SectionCard workout={workout} block={b} index={i} config={config} />
+              <SectionCard workout={workout} block={b} index={i} config={config} onSwapFinisher={i === finisherIndex(workout) ? onSwapFinisher : undefined} />
             </View>
           ))}
         </ScrollView>
@@ -271,7 +282,20 @@ function Sections({ workout, config }: { workout: Workout; config: WorkoutConfig
   );
 }
 
-function SectionCard({ workout, block: b, index, config }: { workout: Workout; block: Block; index: number; config: WorkoutConfig }) {
+function SectionCard({
+  workout,
+  block: b,
+  index,
+  config,
+  onSwapFinisher,
+}: {
+  workout: Workout;
+  block: Block;
+  index: number;
+  config: WorkoutConfig;
+  /** Only on the finisher: swap the whole block. */
+  onSwapFinisher?: () => void;
+}) {
   const p = usePalette();
   const settings = useStore((s) => s.settings);
   const update = useStore((s) => s.updateSettings);
@@ -300,6 +324,24 @@ function SectionCard({ workout, block: b, index, config }: { workout: Workout; b
           <T variant="small" style={{ textAlign: 'center', color: p.accent }}>
             RPE {b.rpe} · {rpeHint(b.rpe)}
           </T>
+        ) : null}
+        {onSwapFinisher ? (
+          <>
+            {b.note ? (
+              <T variant="small" style={{ textAlign: 'center', marginTop: 2 }} color={p.textMuted}>
+                {b.note}
+              </T>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Swap finisher"
+              onPress={onSwapFinisher}
+              hitSlop={8}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: Space.sm, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: p.border, opacity: pressed ? 0.6 : 1 })}>
+              <SwapIcon size={14} color={p.accent} />
+              <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.accent }}>Swap finisher</T>
+            </Pressable>
+          </>
         ) : null}
       </View>
       <Meander height={10} opacity={0.35} />

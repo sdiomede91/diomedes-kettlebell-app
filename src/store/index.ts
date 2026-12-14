@@ -71,6 +71,8 @@ type State = {
   seenWhy: boolean;
   /** Movements the user added themselves (e.g. "Dumbbell Floor Press"). */
   customExercises: Exercise[];
+  /** Finisher picked per day (keyed like shuffles): a finisher id, "auto" or "none". */
+  finisherChoices: Record<string, string>;
 
   /** Adds (or returns the existing) custom movement with this name. */
   addCustomExercise: (name: string, bodyweight: boolean, unilateral?: boolean) => Exercise;
@@ -82,6 +84,7 @@ type State = {
   updateSettings: (patch: Partial<Settings>) => void;
   setFlex: (dateKey: string, day: DayType | null) => void;
   reshuffle: (dateKey: string) => void;
+  setFinisher: (key: string, choice: string) => void;
   logSession: (log: SessionLog) => void;
   deleteSession: (id: string) => void;
   importData: (data: ExportShape) => void;
@@ -109,6 +112,7 @@ export const useStore = create<State>()(
       lastPreviewDate: null,
       seenWhy: false,
       customExercises: [],
+      finisherChoices: {},
 
       addCustomExercise: (name, bodyweight, unilateral) => {
         const ex = makeCustomExercise(name, bodyweight, unilateral);
@@ -143,6 +147,7 @@ export const useStore = create<State>()(
           return { flexOverrides: next };
         }),
       reshuffle: (dateKey) => set((s) => ({ shuffles: { ...s.shuffles, [dateKey]: (s.shuffles[dateKey] ?? 0) + 1 } })),
+      setFinisher: (key, choice) => set((s) => ({ finisherChoices: { ...s.finisherChoices, [key]: choice } })),
       logSession: (log) => set((s) => ({ sessions: [log, ...s.sessions] })),
       deleteSession: (id) => set((s) => ({ sessions: s.sessions.filter((x) => x.id !== id) })),
       importData: (data) =>
@@ -153,16 +158,17 @@ export const useStore = create<State>()(
           customExercises: data.customExercises ?? [],
         })),
       resetAll: () =>
-        set(() => ({ settings: DEFAULT_SETTINGS, flexOverrides: {}, shuffles: {}, sessions: [], configs: {}, lastPreviewDate: null, seenWhy: false, customExercises: [] })),
+        set(() => ({ settings: DEFAULT_SETTINGS, flexOverrides: {}, shuffles: {}, sessions: [], configs: {}, lastPreviewDate: null, seenWhy: false, customExercises: [], finisherChoices: {} })),
     }),
     {
       name: 'diomedes-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 3,
+      version: 4,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<State>;
         if (version < 2 && p.settings) p.settings = migrateSettings(p.settings);
         if (version < 3) p.customExercises = p.customExercises ?? [];
+        if (version < 4) p.finisherChoices = p.finisherChoices ?? {};
         return p as State;
       },
     },

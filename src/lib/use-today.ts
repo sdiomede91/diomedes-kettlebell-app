@@ -2,7 +2,9 @@ import { useMemo } from 'react';
 
 import { resolveConfig, type WorkoutConfig } from '@/engine/config';
 import { todayKey } from '@/engine/date';
+import { FINISHER_BY_DATE } from '@/data/finishers';
 import { PROGRAMMED } from '@/data/programmed';
+import { applyFinisher } from '@/engine/finisher';
 import { buildProgrammed, generateWorkout } from '@/engine/generate';
 import { resolveDay } from '@/engine/rotation';
 import { DAY_LABEL, type DayType, type SessionLength, type TrainingDayType, type Workout } from '@/engine/types';
@@ -38,6 +40,8 @@ export type WorkoutState = {
   shuffleKey: string;
   /** Hand-programmed for today (data/programmed.ts): no reshuffle. */
   programmed: boolean;
+  /** The finisher picked for this day: a finisher id, "auto" (the day's own) or "none". */
+  finisherChoice: string;
 };
 
 /** `date` looks at another day's workout (e.g. tomorrow); defaults to today. */
@@ -47,6 +51,8 @@ export function useWorkout(kind: WorkoutKind = 'today', date?: string): WorkoutS
   const flexOverrides = useStore((s) => s.flexOverrides);
   const shuffleKey = kind === 'today' ? today : `${today}:${kind}`;
   const shuffle = useStore((s) => s.shuffles[shuffleKey] ?? 0);
+  // Your pick for this day, else one set ahead for the date, else the day's own.
+  const finisherChoice = useStore((s) => s.finisherChoices[shuffleKey]) ?? (kind === 'today' ? FINISHER_BY_DATE[today] : undefined) ?? 'auto';
   const sessions = useStore((s) => s.sessions);
   const configs = useStore((s) => s.configs);
   // Re-resolve when the user adds a movement, so a fresh swap shows at once.
@@ -68,15 +74,14 @@ export function useWorkout(kind: WorkoutKind = 'today', date?: string): WorkoutS
     flexed = kind !== scheduled;
   }
 
-  const workout = useMemo(
-    () =>
-      prog
-        ? buildProgrammed(today, prog)
-        : day === 'rest'
-          ? null
-          : generateWorkout({ dateKey: today, dayType: day, minutes, maxLevel: settings.maxLevel, shuffle }),
-    [prog, day, today, minutes, settings.maxLevel, shuffle],
-  );
+  const workout = useMemo(() => {
+    const base = prog
+      ? buildProgrammed(today, prog)
+      : day === 'rest'
+        ? null
+        : generateWorkout({ dateKey: today, dayType: day, minutes, maxLevel: settings.maxLevel, shuffle });
+    return base ? applyFinisher(base, finisherChoice) : null;
+  }, [prog, day, today, minutes, settings.maxLevel, shuffle, finisherChoice]);
 
   const stored = workout ? configs[workout.id]?.slots : undefined;
   const config = useMemo(
@@ -88,7 +93,7 @@ export function useWorkout(kind: WorkoutKind = 'today', date?: string): WorkoutS
     [workout, stored, sessions, settings.unit, settings.bells, custom],
   );
 
-  return { kind, today, day, scheduled, flexed, workout, config, shuffleKey, programmed: !!prog };
+  return { kind, today, day, scheduled, flexed, workout, config, shuffleKey, programmed: !!prog, finisherChoice };
 }
 
 /** Today's resolved day type, generated workout, and its configuration. */

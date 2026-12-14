@@ -39,7 +39,8 @@ describe('Tetraktys (9 Dec 2026)', () => {
 describe('dumbbell and floor movements', () => {
   it('are never picked by the generator', () => {
     const off = new Set(EXERCISES.filter((e) => e.generate === false).map((e) => e.id));
-    expect(off.size).toBe(3);
+    // The three dumbbell and floor movements, plus leg lifts and butterfly kicks (finishers only).
+    expect(off.size).toBe(5);
     for (let s = 0; s < 40; s++) {
       for (const dayType of ['upper', 'lower', 'full', 'mobility'] as const) {
         const g = generateWorkout({ dateKey: DAY, dayType, minutes: 30, maxLevel: 'advanced', shuffle: s });

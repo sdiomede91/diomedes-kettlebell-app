@@ -92,6 +92,8 @@ export function formatLoad(load: Load, unit: WeightUnit, bw?: Bodyweight, exerci
     // "Bodyweight" over "64% · 50 kg": the share of you one rep moves, and roughly how much that is.
     const share = bwPercentFor(ex);
     const main = extra ? `Bodyweight +${extra} ${unit}` : 'Bodyweight';
+    // Small, fast movements (butterfly kicks) count as reps, not weight.
+    if (share === 0 && !extra) return { main, sub: 'reps only' };
     const moved = bw ? roundWeight(convert(bw.value, bw.unit, unit) * (share / 100) + extra) : null;
     return { main, sub: moved !== null ? `${share}% · ${moved} ${unit}` : `${share}% of you` };
   }
