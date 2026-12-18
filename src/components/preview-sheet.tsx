@@ -4,6 +4,7 @@ import { getExercise } from '@/data/exercises';
 import { NAME_MEANING } from '@/data/names';
 import { slotKey, slotRepsLabel, type WorkoutConfig } from '@/engine/config';
 import { fromDateKey } from '@/engine/date';
+import { STYLE_NAME } from '@/engine/styles';
 import { DAY_LABEL, type Block, type DayType, type Workout } from '@/engine/types';
 import { roman } from '@/lib/roman';
 import { dayColor, Font, Space, usePalette } from '@/theme';
@@ -76,7 +77,7 @@ export function PreviewSheet({
           <Row gap={Space.sm} style={{ justifyContent: 'center' }}>
             <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dayColor(workout.dayType, p) }} />
             <T style={{ fontFamily: Font.display, fontSize: 15, letterSpacing: 1.5 }}>
-              {DAY_LABEL[workout.dayType]} · {Math.round(workout.totalSec / 60)} min
+              {DAY_LABEL[workout.dayType]}{workout.style ? ` · ${STYLE_NAME[workout.style]}` : ''} · {Math.round(workout.totalSec / 60)} min
             </T>
           </Row>
           <Meander height={10} opacity={0.4} />

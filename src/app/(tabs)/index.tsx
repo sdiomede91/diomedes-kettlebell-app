@@ -12,6 +12,7 @@ import { DAY_LABEL } from '@/engine/types';
 import { roman } from '@/lib/roman';
 import { QUICK } from '@/data/quick';
 import { useToday, useWorkout } from '@/lib/use-today';
+import { STYLE_NAME } from '@/engine/styles';
 import { useHydrated, useStore } from '@/store';
 import { dayColor, Font, Radius, Space, usePalette } from '@/theme';
 
@@ -96,7 +97,7 @@ export default function Home() {
             </T>
             <T style={{ fontFamily: Font.display, fontSize: 32, lineHeight: 40, letterSpacing: 1.5, color: HERO_FG }}>{workout.name}</T>
             <T style={{ fontFamily: Font.medium, fontSize: 14, color: HERO_MUTED }}>
-              {DAY_LABEL[day]} · {Math.round(workout.totalSec / 60)} min · tap for info
+              {DAY_LABEL[day]}{workout.style ? ` · ${STYLE_NAME[workout.style]}` : ''} · {Math.round(workout.totalSec / 60)} min · tap for info
             </T>
           </View>
           <HeroButton title={doneToday ? 'Train again →' : 'Start →'} filled onPress={setUp} />

@@ -201,7 +201,7 @@ function SessionRow({ s }: { s: SessionLog }) {
           {Math.round(s.durationSec / 60)} min
           {s.flexed ? ` · flexed from ${DAY_LABEL[s.scheduled]}` : ''}
           {s.volumeKg ? ` · ${formatVolume(s.volumeKg, unit)} moved` : ''}
-          {s.amrapRounds !== undefined ? ` · ${s.amrapRounds} finisher rounds` : ''}
+          {s.amrapRounds !== undefined ? ` · ${s.amrapRounds} AMRAP rounds` : ''}
         </T>
         {open && (
           <View style={{ gap: 4, marginTop: 4 }}>

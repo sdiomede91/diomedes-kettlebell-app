@@ -10,12 +10,14 @@ import { LoadSheet } from '@/components/load-sheet';
 import { Meander } from '@/components/meander';
 import { PreviewSheet } from '@/components/preview-sheet';
 import { SelectSheet } from '@/components/sheet';
+import { StylePicker } from '@/components/style-picker';
 import { SwapSheet } from '@/components/swap-sheet';
 import { Button, Row, T } from '@/components/ui';
 import { getExercise } from '@/data/exercises';
 import { applyConfig, formatLoad, isRange, slotKey, slotRepsLabel, swapSlot, type WorkoutConfig } from '@/engine/config';
 import { fromDateKey, todayKey } from '@/engine/date';
 import { finisherIndex } from '@/engine/finisher';
+import { STYLE_NAME, styleForDate } from '@/engine/styles';
 import { DAY_LABEL, type Block, type Workout } from '@/engine/types';
 import { daysAround } from '@/lib/days';
 import { useMembership } from '@/lib/membership';
@@ -48,9 +50,12 @@ export default function WorkoutScreen() {
 function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: string }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { workout, config, flexed, scheduled, day, shuffleKey, programmed, finisherChoice } = useWorkout(kind, date);
+  const { workout, config, flexed, scheduled, day, shuffleKey, programmed, finisherChoice, style } = useWorkout(kind, date);
   const setFinisher = useStore((s) => s.setFinisher);
+  const setStyle = useStore((s) => s.setStyle);
+  const styleList = useStore((s) => s.settings.styles);
   const [finisherOpen, setFinisherOpen] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
   const resetConfig = useStore((s) => s.resetConfig);
   const reshuffle = useStore((s) => s.reshuffle);
   const begin = useActive((s) => s.begin);
@@ -89,6 +94,7 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
                   workout={workout}
                   onInfo={() => setPreview(true)}
                   onShuffle={!programmed && date >= today ? () => reshuffle(shuffleKey) : undefined}
+                  onStyle={workout.style && date >= today ? () => setStyleOpen(true) : undefined}
                   onReset={() => resetConfig(workout.id)}
                 />
                 <Sections key={workout.id} workout={workout} config={config} onSwapFinisher={() => setFinisherOpen(true)} />
@@ -124,6 +130,14 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
           />
         </View>
       ) : null}
+
+      <StylePicker
+        visible={styleOpen}
+        onClose={() => setStyleOpen(false)}
+        current={style}
+        rotationStyle={styleForDate(date, styleList)}
+        onPick={(st) => setStyle(shuffleKey, st)}
+      />
 
       <FinisherSheet visible={finisherOpen} onClose={() => setFinisherOpen(false)} current={finisherChoice} onPick={(c) => setFinisher(shuffleKey, c)} />
 
@@ -181,7 +195,19 @@ function DayStrip({ today, selected }: { today: string; selected: string }) {
   );
 }
 
-function Header({ workout, onInfo, onShuffle, onReset }: { workout: Workout; onInfo: () => void; onShuffle?: () => void; onReset: () => void }) {
+function Header({
+  workout,
+  onInfo,
+  onShuffle,
+  onStyle,
+  onReset,
+}: {
+  workout: Workout;
+  onInfo: () => void;
+  onShuffle?: () => void;
+  onStyle?: () => void;
+  onReset: () => void;
+}) {
   const p = usePalette();
   return (
     <View style={{ gap: Space.sm, paddingBottom: Space.md, borderBottomWidth: 1, borderBottomColor: p.border }}>
@@ -206,6 +232,18 @@ function Header({ workout, onInfo, onShuffle, onReset }: { workout: Workout; onI
           </IconBtn>
         </Row>
       </Row>
+      {workout.style ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Style: ${STYLE_NAME[workout.style]}. Change style`}
+          disabled={!onStyle}
+          onPress={onStyle}
+          hitSlop={8}
+          style={({ pressed }) => ({ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: p.border, opacity: pressed ? 0.6 : 1 })}>
+          <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.text }}>{STYLE_NAME[workout.style]}</T>
+          {onStyle ? <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.accent }}>· change</T> : null}
+        </Pressable>
+      ) : null}
     </View>
   );
 }

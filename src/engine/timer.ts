@@ -28,6 +28,11 @@ export type Phase = {
   open?: boolean;
   /** Target effort for the block, e.g. "7–8". */
   rpe?: string;
+  /**
+   * Between sections: waits for "Start" so you can set up the next bells.
+   * Always open; durationSec is 0 so it doesn't change the planned length.
+   */
+  gate?: boolean;
   label: string;
 };
 
@@ -37,6 +42,20 @@ export function buildTimeline(workout: Workout, unilateralIds: Set<string> = new
   const phases: Phase[] = [];
   workout.blocks.forEach((b, blockIndex) => {
     const base = { blockIndex, blockTitle: b.title, rpe: b.rpe };
+    // Every section after the first waits for you: its clock starts when you tap Start.
+    if (blockIndex > 0) {
+      phases.push({
+        ...base,
+        kind: 'ready',
+        durationSec: 0,
+        open: true,
+        gate: true,
+        round: 0,
+        totalRounds: b.rounds,
+        exerciseIds: b.exercises.map((e) => e.exerciseId),
+        label: `Up next: ${b.title}`,
+      });
+    }
     phases.push({
       ...base,
       kind: 'ready',

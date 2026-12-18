@@ -60,7 +60,8 @@ function CompleteInner() {
   // Live total minus the rounds counted during the session, plus whatever the stepper says now.
   // Per-round weight with the changes made during the session.
   const amrapRoundKg = useMemo(() => {
-    const b = workout.blocks.find((x) => x.format === 'AMRAP');
+    // With more than one AMRAP, the stepper adjusts the last one (the finisher).
+    const b = [...workout.blocks].reverse().find((x) => x.format === 'AMRAP');
     if (!b) return 0;
     const used = Object.fromEntries(b.exercises.map((e, i) => [i, result.used[e.exerciseId] ?? {}]));
     return roundVolumeKg(b, settings.bodyweight, used);
@@ -153,7 +154,7 @@ function CompleteInner() {
 
       {hasAmrap && (
         <Card>
-          <T variant="label">Finisher rounds</T>
+          <T variant="label">{workout.blocks.filter((b) => b.format === 'AMRAP').length > 1 ? 'AMRAP rounds, all sections' : 'Finisher rounds'}</T>
           <Row style={{ justifyContent: 'center' }} gap={Space.lg}>
             <Stepper label="−" onPress={() => setAmrapRounds((n) => Math.max(0, n - 1))} />
             <T style={{ fontFamily: Font.display, fontSize: 32, minWidth: 48, textAlign: 'center' }}>{amrapRounds}</T>

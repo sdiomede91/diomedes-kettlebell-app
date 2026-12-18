@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { Pressable, Switch } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 
 import { Meander } from '@/components/meander';
 import { Button, Card, Chip, Divider, PageHeader, Row, Screen, T } from '@/components/ui';
@@ -8,6 +8,7 @@ import type { Level } from '@/data/exercises';
 import { exportBackup, importBackup } from '@/lib/backup';
 import { syncReminder } from '@/lib/reminder';
 import { DEFAULT_ROTATION, WEEKDAY_SHORT } from '@/engine/rotation';
+import { enabledStyles, STYLES, type WorkoutStyle } from '@/engine/styles';
 import { DAY_SHORT, type DayType, type Rotation, type SessionLength } from '@/engine/types';
 import { BELLS, type WeightUnit } from '@/data/bells';
 import { convert } from '@/engine/config';
@@ -68,6 +69,13 @@ export default function Settings() {
 
   const changeUnit = (unit: WeightUnit) => update({ unit });
 
+  // At least one style stays on.
+  const styles = enabledStyles(settings.styles);
+  const toggleStyle = (id: WorkoutStyle, on: boolean) => {
+    const next = on ? [...styles, id] : styles.filter((x) => x !== id);
+    if (next.length) update({ styles: next });
+  };
+
   return (
     <Screen>
       <PageHeader overline="Your setup" title="Settings" />
@@ -100,6 +108,23 @@ export default function Settings() {
               />
             ))}
           </Row>
+        ))}
+      </Card>
+
+      <Card>
+        <T variant="label">Workout styles</T>
+        <T variant="muted">Each day takes the next style on your list, so no two days in a row are built the same. Change one day on its workout screen.</T>
+        {STYLES.map((st, i) => (
+          <View key={st.id} style={{ gap: Space.sm }}>
+            {i > 0 ? <Divider /> : null}
+            <ToggleRow
+              label={st.name}
+              sub={st.line}
+              value={styles.includes(st.id)}
+              disabled={styles.length === 1 && styles.includes(st.id)}
+              onChange={(v) => toggleStyle(st.id, v)}
+            />
+          </View>
         ))}
       </Card>
 
@@ -232,14 +257,29 @@ function shift(r: { hour: number; minute: number }, mins: number) {
   return { hour: Math.floor(t / 60), minute: t % 60 };
 }
 
-function ToggleRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+function ToggleRow({
+  label,
+  sub,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  sub?: string;
+  value: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
   const p = usePalette();
   return (
-    <Row style={{ justifyContent: 'space-between' }}>
-      <T variant="heading" style={{ fontSize: 15 }}>
-        {label}
-      </T>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: p.accent, false: p.border }} thumbColor={p.surface} />
+    <Row style={{ justifyContent: 'space-between' }} gap={Space.md}>
+      <View style={{ flex: 1 }}>
+        <T variant="heading" style={{ fontSize: 15 }}>
+          {label}
+        </T>
+        {sub ? <T variant="small">{sub}</T> : null}
+      </View>
+      <Switch value={value} disabled={disabled} onValueChange={onChange} trackColor={{ true: p.accent, false: p.border }} thumbColor={p.surface} />
     </Row>
   );
 }

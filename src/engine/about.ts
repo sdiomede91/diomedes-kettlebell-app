@@ -22,6 +22,7 @@ export function aboutFor(w: Workout): string[] {
       out.push(`${b.title} — ${b.workSec}s on, ${b.restSec}s off. Keep a steady pace; don't race. Single-arm work switches sides at the halfway beep.`);
     else if (b.format === 'AMRAP') out.push(`${b.title} — as many rounds as you can. Rest as needed; keep every rep clean.${rpe(b)}`);
   }
+  if (w.blocks.length > 1) out.push('Between sections the clock waits for you. Get the next bells ready, then tap Start.');
   if (w.dayType !== 'mobility') {
     if (w.blocks.some((b) => b.rpe)) out.push('RPE is how hard it feels, 1–10. RPE 10 means nothing left; RPE 7 means about three more reps were there.');
     out.push('If you can’t finish the reps in one set, break them up and finish them. If the last reps feel easy, go heavier next time.');

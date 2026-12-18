@@ -8,6 +8,7 @@ import { makeCustomExercise, registerCustomExercises, type Exercise, type Level 
 import type { Bodyweight, Load, SlotConfig, WorkoutConfig } from '@/engine/config';
 import { addDays, todayKey } from '@/engine/date';
 import { DEFAULT_ROTATION } from '@/engine/rotation';
+import type { WorkoutStyle } from '@/engine/styles';
 import type { DayType, Rotation, SessionLength, TrainingDayType, Workout } from '@/engine/types';
 
 export type { WeightUnit };
@@ -49,6 +50,8 @@ export type Settings = {
   haptics: boolean;
   /** Short stoic / scripture lines during rests and pauses. Missing means on. */
   words?: boolean;
+  /** Styles the daily workout rotates through. Missing or empty means all. */
+  styles?: WorkoutStyle[];
   reminder: { enabled: boolean; hour: number; minute: number };
 };
 
@@ -77,6 +80,8 @@ type State = {
   customExercises: Exercise[];
   /** Finisher picked per day (keyed like shuffles): a finisher id, "auto" or "none". */
   finisherChoices: Record<string, string>;
+  /** Style picked for one day (keyed like shuffles), instead of the rotation's. */
+  styleChoices: Record<string, WorkoutStyle>;
 
   /** Adds (or returns the existing) custom movement with this name. */
   addCustomExercise: (name: string, bodyweight: boolean, unilateral?: boolean) => Exercise;
@@ -89,6 +94,8 @@ type State = {
   setFlex: (dateKey: string, day: DayType | null) => void;
   reshuffle: (dateKey: string) => void;
   setFinisher: (key: string, choice: string) => void;
+  /** null goes back to the rotation's style for that day. */
+  setStyle: (key: string, style: WorkoutStyle | null) => void;
   logSession: (log: SessionLog) => void;
   deleteSession: (id: string) => void;
   importData: (data: ExportShape) => void;
@@ -117,6 +124,7 @@ export const useStore = create<State>()(
       seenWhy: false,
       customExercises: [],
       finisherChoices: {},
+      styleChoices: {},
 
       addCustomExercise: (name, bodyweight, unilateral) => {
         const ex = makeCustomExercise(name, bodyweight, unilateral);
@@ -152,6 +160,13 @@ export const useStore = create<State>()(
         }),
       reshuffle: (dateKey) => set((s) => ({ shuffles: { ...s.shuffles, [dateKey]: (s.shuffles[dateKey] ?? 0) + 1 } })),
       setFinisher: (key, choice) => set((s) => ({ finisherChoices: { ...s.finisherChoices, [key]: choice } })),
+      setStyle: (key, style) =>
+        set((s) => {
+          const next = { ...s.styleChoices };
+          if (style === null) delete next[key];
+          else next[key] = style;
+          return { styleChoices: next };
+        }),
       logSession: (log) => set((s) => ({ sessions: [log, ...s.sessions] })),
       deleteSession: (id) => set((s) => ({ sessions: s.sessions.filter((x) => x.id !== id) })),
       importData: (data) =>
@@ -162,17 +177,18 @@ export const useStore = create<State>()(
           customExercises: data.customExercises ?? [],
         })),
       resetAll: () =>
-        set(() => ({ settings: DEFAULT_SETTINGS, flexOverrides: {}, shuffles: {}, sessions: [], configs: {}, lastPreviewDate: null, seenWhy: false, customExercises: [], finisherChoices: {} })),
+        set(() => ({ settings: DEFAULT_SETTINGS, flexOverrides: {}, shuffles: {}, sessions: [], configs: {}, lastPreviewDate: null, seenWhy: false, customExercises: [], finisherChoices: {}, styleChoices: {} })),
     }),
     {
       name: 'diomedes-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 4,
+      version: 5,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<State>;
         if (version < 2 && p.settings) p.settings = migrateSettings(p.settings);
         if (version < 3) p.customExercises = p.customExercises ?? [];
         if (version < 4) p.finisherChoices = p.finisherChoices ?? {};
+        if (version < 5) p.styleChoices = p.styleChoices ?? {};
         return p as State;
       },
     },

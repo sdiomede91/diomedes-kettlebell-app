@@ -1,6 +1,7 @@
 import type { Focus, Level } from '@/data/exercises';
 
 import type { Load } from './config';
+import type { WorkoutStyle } from './styles';
 
 export type DayType = 'upper' | 'lower' | 'full' | 'mobility' | 'rest';
 export type TrainingDayType = Exclude<DayType, 'rest'>;
@@ -48,6 +49,8 @@ export type Workout = {
   about: string[];
   totalSec: number;
   seed: number;
+  /** How the day is built (generated workouts only). */
+  style?: WorkoutStyle;
 };
 
 export type GenerateOptions = {
@@ -57,6 +60,8 @@ export type GenerateOptions = {
   maxLevel: Level;
   /** Bump to reshuffle the same day. */
   shuffle?: number;
+  /** Defaults to classic. Ignored on mobility days. */
+  style?: WorkoutStyle;
 };
 
 export const DAY_LABEL: Record<DayType, string> = {

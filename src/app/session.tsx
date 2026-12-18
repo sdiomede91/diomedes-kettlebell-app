@@ -115,39 +115,49 @@ function Player() {
 
   // Weight moved: finished work phases (skipped timed work doesn't count) + finisher rounds.
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
-  const [amrapRounds, setAmrapRounds] = useState(0);
+  // A day can have more than one AMRAP (e.g. conditioning, then a finisher): rounds and changes are kept per block.
+  const [amrapRounds, setAmrapRounds] = useState<Record<number, number>>({});
   // Changes made mid-workout: per phase (sets, minutes) and per AMRAP movement.
   const [overrides, setOverrides] = useState<Record<number, Override>>({});
   const [amrapOverrides, setAmrapOverrides] = useState<
-    Record<number, Override>
+    Record<number, Record<number, Override>>
   >({});
   const [editing, setEditing] = useState<{
     kind: "reps" | "load";
     phaseIdx?: number;
-    amrapIdx?: number;
+    /** Block index and movement index, for an AMRAP. */
+    amrap?: { block: number; idx: number };
   } | null>(null);
   const bw = settings.bodyweight;
-  const amrapBlock = workout.blocks.find((b) => b.format === "AMRAP");
-  const amrapRoundKg = amrapBlock
-    ? roundVolumeKg(amrapBlock, bw, amrapOverrides)
-    : 0;
+  const amrapBlocks = useMemo(
+    () =>
+      workout.blocks
+        .map((b, i) => ({ b, i }))
+        .filter((x) => x.b.format === "AMRAP"),
+    [workout],
+  );
   const tracksWeight = useMemo(
     () =>
-      (amrapBlock ? roundVolumeKg(amrapBlock, bw) > 0 : false) ||
+      amrapBlocks.some((x) => roundVolumeKg(x.b, bw) > 0) ||
       phases.some((ph) => phaseVolumeKg(ph, bw) > 0),
-    [phases, amrapBlock, bw],
+    [phases, amrapBlocks, bw],
   );
+  const totalAmrapRounds = Object.values(amrapRounds).reduce((a, n) => a + n, 0);
   const movedKg =
     sessionVolumeKg(phases, state.index, state.done, skipped, bw, overrides) +
-    amrapRounds * amrapRoundKg;
+    amrapBlocks.reduce(
+      (a, x) =>
+        a + (amrapRounds[x.i] ?? 0) * roundVolumeKg(x.b, bw, amrapOverrides[x.i]),
+      0,
+    );
   /** Reps and load for a phase, after any change made during the workout. */
   const eff = (i: number): { reps?: string; load?: Load } => ({
     reps: overrides[i]?.reps ?? phases[i]?.reps,
     load: overrides[i]?.load ?? phases[i]?.load,
   });
-  const amrapEff = (i: number) => ({
-    reps: amrapOverrides[i]?.reps ?? amrapBlock?.exercises[i]?.reps,
-    load: amrapOverrides[i]?.load ?? amrapBlock?.exercises[i]?.load,
+  const amrapEff = (bi: number, i: number) => ({
+    reps: amrapOverrides[bi]?.[i]?.reps ?? workout.blocks[bi]?.exercises[i]?.reps,
+    load: amrapOverrides[bi]?.[i]?.load ?? workout.blocks[bi]?.exercises[i]?.load,
   });
   /** What was actually used last for each movement — fills in the log screen. */
   const usedNow = () => {
@@ -156,7 +166,9 @@ function Player() {
       if (ph.kind === "work" && ph.exerciseIds.length === 1)
         used[ph.exerciseIds[0]] = eff(i);
     });
-    amrapBlock?.exercises.forEach((e, i) => (used[e.exerciseId] = amrapEff(i)));
+    amrapBlocks.forEach((x) =>
+      x.b.exercises.forEach((e, i) => (used[e.exerciseId] = amrapEff(x.i, i))),
+    );
     return used;
   };
 
@@ -204,7 +216,7 @@ function Player() {
     cue("done");
     finish(realSec(state, Date.now()), {
       volumeKg: movedKg,
-      amrapRounds,
+      amrapRounds: totalAmrapRounds,
       used: usedNow(),
     });
     router.replace("/complete");
@@ -222,17 +234,21 @@ function Player() {
     finish(realSec(state, Date.now()), {
       volumeKg: movedKg,
       used: usedNow(),
-      amrapRounds,
+      amrapRounds: totalAmrapRounds,
       endedEarly: true,
     });
     router.replace("/complete");
   };
   const words = settings.words !== false;
+  // Between sections: wait for "Start" so you can get the next bells ready.
+  const gate = !!phase.gate && !state.done;
+  const gateBlock = workout.blocks[phase.blockIndex];
   // A self-paced set counts up and waits for "Set done".
-  const open = !!phase.open && !state.done;
-  const progress = open ? 1 : 1 - rem / (phase.durationSec * 1000);
-  const clock = open ? phaseElapsedMs(state, now) : rem;
+  const open = !!phase.open && !gate && !state.done;
+  const progress = open || gate ? 1 : 1 - rem / (phase.durationSec * 1000);
+  const clock = open || gate ? phaseElapsedMs(state, now) : rem;
   const setDone = () => setState((s) => skip(s, phases, Date.now()));
+  const startSection = setDone;
   // ⏭ on timed work: move on without counting its weight.
   const skipPhase = () => {
     if (phase.kind === "work") setSkipped((k) => new Set(k).add(state.index));
@@ -262,7 +278,9 @@ function Player() {
     phase.kind === "work" ? p.work : phase.kind === "rest" ? p.rest : p.accent;
   const ringSize = Math.min(width - Space.xl * 2, height * 0.3, 280);
 
-  const kindLabel = open
+  const kindLabel = gate
+    ? "Resting"
+    : open
     ? "Your set"
     : phase.kind === "work"
       ? "Work"
@@ -272,6 +290,7 @@ function Player() {
   const amrap =
     workout.blocks[phase.blockIndex]?.format === "AMRAP" &&
     phase.kind === "work";
+  const bi = phase.blockIndex;
 
   return (
     <View
@@ -325,18 +344,29 @@ function Player() {
 
         {/* Movement */}
         {/* Only show the film once a real video exists for this movement. */}
-        {showId && videoFor(showId) ? (
+        {!gate && showId && videoFor(showId) ? (
           <ExerciseVideo
             exerciseId={showId}
             style={{ maxHeight: height * 0.28 }}
           />
         ) : null}
 
-        {amrap ? (
+        {gate ? (
+          <GateCard
+            title={gateBlock.title}
+            scheme={gateBlock.scheme}
+            rows={gateBlock.exercises.map((e) => ({
+              name: getExercise(e.exerciseId)?.name ?? e.exerciseId,
+              detail: [e.reps, e.load ? shortLoad(e.load, unit) : undefined]
+                .filter(Boolean)
+                .join(" · "),
+            }))}
+          />
+        ) : amrap ? (
           <View style={{ gap: 2 }}>
             <T variant="label">Each round</T>
             {phase.exerciseIds.map((id, i) => {
-              const e = amrapEff(i);
+              const e = amrapEff(bi, i);
               return (
                 <View key={id} style={{ gap: 4, paddingVertical: 4 }}>
                   <T variant="heading">{getExercise(id)?.name ?? id}</T>
@@ -348,14 +378,16 @@ function Player() {
                           : "Reps"
                       }
                       label={`Change reps for ${getExercise(id)?.name}`}
-                      onPress={() => setEditing({ kind: "reps", amrapIdx: i })}
+                      onPress={() =>
+                        setEditing({ kind: "reps", amrap: { block: bi, idx: i } })
+                      }
                     />
                     {e.load ? (
                       <EditPill
                         text={shortLoad(e.load, unit)}
                         label={`Change load for ${getExercise(id)?.name}`}
                         onPress={() =>
-                          setEditing({ kind: "load", amrapIdx: i })
+                          setEditing({ kind: "load", amrap: { block: bi, idx: i } })
                         }
                       />
                     ) : null}
@@ -426,7 +458,9 @@ function Player() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Round done"
-              onPress={() => setAmrapRounds((n) => n + 1)}
+              onPress={() =>
+                setAmrapRounds((r) => ({ ...r, [bi]: (r[bi] ?? 0) + 1 }))
+              }
               style={({ pressed }) => ({
                 marginTop: Space.md,
                 paddingVertical: 10,
@@ -438,13 +472,14 @@ function Player() {
               })}
             >
               <T style={{ fontFamily: Font.semibold, fontSize: 16 }}>
-                +1 round{amrapRounds > 0 ? `  ·  ${amrapRounds} done` : ""}
+                +1 round
+                {(amrapRounds[bi] ?? 0) > 0 ? `  ·  ${amrapRounds[bi]} done` : ""}
               </T>
             </Pressable>
           ) : null}
         </View>
 
-        {upNext && (
+        {upNext && !gate && (
           <T variant="muted" style={{ textAlign: "center" }}>
             Next: {getExercise(upNext.exerciseIds[0])?.name}
             {eff(upNextIdx).reps ? ` · ${eff(upNextIdx).reps}` : ""}
@@ -455,12 +490,45 @@ function Player() {
         )}
 
         {/* A line to carry you through the rest. Quiet during work. */}
-        {words && phase.kind !== "work" && !open ? (
+        {words && phase.kind !== "work" && !open && !gate ? (
           <Words line={motivationFor(workout.seed, state.index)} />
         ) : null}
 
         {/* Controls */}
-        {open ? (
+        {gate ? (
+          <Row style={{ justifyContent: "center" }} gap={Space.md}>
+            <RoundButton label="Previous" onPress={goBack}>
+              <PrevIcon color={p.text} />
+            </RoundButton>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Start ${gateBlock.title}`}
+              onPress={startSection}
+              style={({ pressed }) => ({
+                height: 76,
+                paddingHorizontal: Space.xl,
+                borderRadius: 38,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: p.primary,
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <T
+                style={{
+                  fontFamily: Font.semibold,
+                  fontSize: 18,
+                  color: p.onPrimary,
+                }}
+              >
+                ▶ Start {startWord(gateBlock.format)}
+              </T>
+            </Pressable>
+            <RoundButton label="Pause" onPress={doPause}>
+              <PauseIcon color={p.text} />
+            </RoundButton>
+          </Row>
+        ) : open ? (
           <Row style={{ justifyContent: "center" }} gap={Space.md}>
             <RoundButton label="Previous" onPress={goBack}>
               <PrevIcon color={p.text} />
@@ -521,29 +589,34 @@ function Player() {
           editing={editing}
           onClose={() => setEditing(null)}
           exerciseId={
-            editing.amrapIdx !== undefined
-              ? amrapBlock!.exercises[editing.amrapIdx].exerciseId
+            editing.amrap
+              ? workout.blocks[editing.amrap.block].exercises[editing.amrap.idx]
+                  .exerciseId
               : phases[editing.phaseIdx!].exerciseIds[0]
           }
           context={
-            editing.amrapIdx !== undefined
-              ? amrapBlock!.title
+            editing.amrap
+              ? workout.blocks[editing.amrap.block].title
               : phases[editing.phaseIdx!].blockTitle
           }
           current={
-            editing.amrapIdx !== undefined
-              ? amrapEff(editing.amrapIdx)
+            editing.amrap
+              ? amrapEff(editing.amrap.block, editing.amrap.idx)
               : eff(editing.phaseIdx!)
           }
           original={
-            editing.amrapIdx !== undefined
-              ? amrapBlock!.exercises[editing.amrapIdx].reps
+            editing.amrap
+              ? workout.blocks[editing.amrap.block].exercises[editing.amrap.idx]
+                  .reps
               : phases[editing.phaseIdx!].reps
           }
           onChange={(change) => {
-            if (editing.amrapIdx !== undefined) {
-              const k = editing.amrapIdx;
-              setAmrapOverrides((o) => ({ ...o, [k]: { ...o[k], ...change } }));
+            if (editing.amrap) {
+              const { block: b, idx: k } = editing.amrap;
+              setAmrapOverrides((o) => ({
+                ...o,
+                [b]: { ...o[b], [k]: { ...o[b]?.[k], ...change } },
+              }));
             } else {
               setOverrides((o) =>
                 overrideFrom(phases, editing.phaseIdx!, change, o),
@@ -769,6 +842,61 @@ function FlashValue({
     <Animated.Text style={{ fontFamily: Font.display, fontSize: 18, lineHeight: 26, color }}>
       {text}
     </Animated.Text>
+  );
+}
+
+/** "Start EMOM", "Start AMRAP", "Start sets", "Start intervals". */
+function startWord(format: string): string {
+  if (format === "EMOM" || format === "AMRAP") return format;
+  if (format === "SETS") return "sets";
+  return "intervals";
+}
+
+/** Between sections: what's next, so you can set up before starting the clock. */
+function GateCard({
+  title,
+  scheme,
+  rows,
+}: {
+  title: string;
+  scheme: string;
+  rows: { name: string; detail: string }[];
+}) {
+  const p = usePalette();
+  return (
+    <View style={{ alignItems: "center", gap: 4 }}>
+      <T variant="label">Up next</T>
+      <T variant="title" style={{ textAlign: "center" }}>
+        {title}
+      </T>
+      <T
+        style={{
+          fontFamily: Font.body,
+          fontStyle: "italic",
+          fontSize: 14,
+          color: p.textMuted,
+        }}
+      >
+        {scheme}
+      </T>
+      <View style={{ marginTop: Space.sm, gap: 4, alignSelf: "stretch" }}>
+        {rows.map((r, i) => (
+          <Row
+            key={`${r.name}-${i}`}
+            style={{ justifyContent: "space-between" }}
+            gap={Space.md}
+          >
+            <T variant="heading" style={{ flex: 1, fontSize: 15 }}>
+              {r.name}
+            </T>
+            <T variant="small">{r.detail}</T>
+          </Row>
+        ))}
+      </View>
+      <T variant="muted" style={{ marginTop: Space.sm, textAlign: "center" }}>
+        Get your bells ready. The clock starts when you tap Start.
+      </T>
+    </View>
   );
 }
 
