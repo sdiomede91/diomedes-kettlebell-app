@@ -74,7 +74,7 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
+    <View style={{ flex: 1, backgroundColor: p.bg, paddingLeft: insets.left, paddingRight: insets.right }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + Space.sm, paddingBottom: 130 }}>
         <View style={{ maxWidth: 640, width: '100%', alignSelf: 'center' }}>
           {/* Back, with a small label for where you are */}
@@ -121,7 +121,7 @@ function Setup({ kind, date, today }: { kind: WorkoutKind; date: string; today: 
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: p.bg }} />
 
       {workout ? (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: insets.bottom + Space.md, backgroundColor: p.bg }}>
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingLeft: insets.left + Space.md, paddingRight: insets.right + Space.md, paddingTop: Space.sm, paddingBottom: insets.bottom + Space.md, backgroundColor: p.bg }}>
           <Button
             title={isToday ? (canTrain ? '▶  Begin' : 'Begin · join to train') : date > today ? `Opens ${weekday}` : `${weekday} · past`}
             disabled={!isToday}
@@ -271,6 +271,8 @@ function Sections({ workout, config, onSwapFinisher }: { workout: Workout; confi
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const pager = useRef<ScrollViewInstance>(null);
+  // Folding or opening the phone changes the page width; stay on the same section.
+  const resizing = useRef(false);
   const count = workout.blocks.length;
   const go = (i: number) => {
     const n = Math.max(0, Math.min(count - 1, i));
@@ -279,7 +281,12 @@ function Sections({ workout, config, onSwapFinisher }: { workout: Workout; confi
   };
 
   return (
-    <View style={{ gap: Space.md }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View style={{ gap: Space.md }} onLayout={(e) => {
+        const w = e.nativeEvent.layout.width;
+        if (w === width) return;
+        resizing.current = width > 0;
+        setWidth(w);
+      }}>
       {count > 1 ? (
         <Row style={{ justifyContent: 'space-between', paddingVertical: Space.sm }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Previous section" disabled={page === 0} onPress={() => go(page - 1)} hitSlop={12} style={{ opacity: page === 0 ? 0.25 : 1, transform: [{ scaleX: -1 }] }}>
@@ -305,7 +312,13 @@ function Sections({ workout, config, onSwapFinisher }: { workout: Workout; confi
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={32}
+          onContentSizeChange={() => {
+            if (!resizing.current) return;
+            pager.current?.scrollTo({ x: page * width, animated: false });
+            resizing.current = false;
+          }}
           onScroll={(e) => {
+            if (resizing.current) return;
             const i = Math.round(e.nativeEvent.contentOffset.x / width);
             if (i !== page && i >= 0 && i < count) setPage(i);
           }}>

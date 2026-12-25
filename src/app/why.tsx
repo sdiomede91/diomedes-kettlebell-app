@@ -27,7 +27,7 @@ export default function Why() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
+    <View style={{ flex: 1, backgroundColor: p.bg, paddingLeft: insets.left, paddingRight: insets.right }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + Space.sm, paddingBottom: insets.bottom + Space.xl }}>
         <View style={{ maxWidth: 560, width: '100%', alignSelf: 'center', paddingHorizontal: Space.lg, gap: Space.xl }}>
           {isFirst ? (

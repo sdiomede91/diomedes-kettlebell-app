@@ -74,7 +74,7 @@ export default function Paywall() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
+    <View style={{ flex: 1, backgroundColor: p.bg, paddingLeft: insets.left, paddingRight: insets.right }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + Space.md, paddingBottom: insets.bottom + Space.xl, paddingHorizontal: Space.lg, gap: Space.lg, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         <Row style={{ justifyContent: 'flex-end' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={close} hitSlop={12}>

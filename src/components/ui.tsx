@@ -45,16 +45,17 @@ export function cinzelRoom(st: TextStyle | null | undefined): TextStyle | null {
   return { lineHeight: need, paddingTop: Math.max(1, Math.round(size * 0.04)) };
 }
 
-export function Screen({ children, scroll = true, style }: { children: ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Screen({ children, scroll = true, wide = false, style }: { children: ReactNode; scroll?: boolean; /** Use the full width (for two panes). */ wide?: boolean; style?: StyleProp<ViewStyle> }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const inner = (
-    <View style={[{ paddingTop: insets.top + Space.md, paddingHorizontal: Space.md, paddingBottom: Space.xl, gap: Space.md, maxWidth: 640, width: '100%', alignSelf: 'center' }, style]}>
+    <View style={[{ paddingTop: insets.top + Space.md, paddingHorizontal: Space.md, paddingBottom: Space.xl, gap: Space.md, maxWidth: wide ? undefined : 640, width: '100%', alignSelf: 'center' }, style]}>
       {children}
     </View>
   );
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
+    // Side insets keep content clear of the iPhone Duo's vertical system bar.
+    <View style={{ flex: 1, backgroundColor: p.bg, paddingLeft: insets.left, paddingRight: insets.right }}>
       {scroll ? <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{inner}</ScrollView> : inner}
       {/* Keep content from scrolling under the clock and battery. */}
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: p.bg }} />

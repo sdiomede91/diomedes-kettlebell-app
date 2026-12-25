@@ -11,6 +11,7 @@ import { currentStreak } from '@/engine/streak';
 import { DAY_LABEL } from '@/engine/types';
 import { roman } from '@/lib/roman';
 import { QUICK } from '@/data/quick';
+import { usePanes } from '@/lib/use-panes';
 import { useToday, useWorkout } from '@/lib/use-today';
 import { STYLE_NAME } from '@/engine/styles';
 import { useHydrated, useStore } from '@/store';
@@ -34,6 +35,7 @@ export default function Home() {
   const seenWhy = useStore((s) => s.seenWhy);
   const hydrated = useHydrated();
   const p = usePalette();
+  const { wide, gap, leftWidth } = usePanes();
   const [preview, setPreview] = useState(false);
   /** Open the workout screen on another day (tomorrow, or a tap on the week). */
   const openDay = (date: string) => router.push({ pathname: '/workout', params: { date } });
@@ -69,7 +71,7 @@ export default function Home() {
   ];
 
   return (
-    <Screen>
+    <Screen wide={wide}>
       {/* Header */}
       <Row style={{ justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Why Diomedes" onPress={() => router.push('/why')} hitSlop={8}>
@@ -84,76 +86,82 @@ export default function Home() {
         </View>
       </Row>
 
-      {/* Hero: today's work — tap the card for Workout Info */}
-      {workout ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Workout info for ${workout.name}`}
-          onPress={() => setPreview(true)}
-          style={({ pressed }) => ({ backgroundColor: HERO_BG, borderRadius: Radius.lg, padding: Space.lg, gap: Space.md, opacity: pressed ? 0.95 : 1 })}>
-          <View style={{ gap: 4 }}>
-            <T variant="label" color={HERO_MUTED}>
-              {doneToday ? 'Done today' : 'Today’s work'}
-            </T>
-            <T style={{ fontFamily: Font.display, fontSize: 32, lineHeight: 40, letterSpacing: 1.5, color: HERO_FG }}>{workout.name}</T>
-            <T style={{ fontFamily: Font.medium, fontSize: 14, color: HERO_MUTED }}>
-              {DAY_LABEL[day]}{workout.style ? ` · ${STYLE_NAME[workout.style]}` : ''} · {Math.round(workout.totalSec / 60)} min · tap for info
-            </T>
-          </View>
-          <HeroButton title={doneToday ? 'Train again →' : 'Start →'} filled onPress={setUp} />
-        </Pressable>
-      ) : (
-        <View style={{ backgroundColor: HERO_BG, borderRadius: Radius.lg, padding: Space.lg, gap: 6 }}>
-          <T variant="label" color={HERO_MUTED}>
-            Today
-          </T>
-          <T style={{ fontFamily: Font.display, fontSize: 32, color: HERO_FG }}>Rest</T>
-          <T style={{ fontFamily: Font.body, fontSize: 15, lineHeight: 22, color: HERO_MUTED }}>Your streak is safe. Want to move anyway? Pick Quick or Workouts.</T>
-        </View>
-      )}
-
-      <TomorrowRow date={tomorrow} onPress={() => openDay(tomorrow)} />
-
-      <WeekStrip today={today} onDay={openDay} />
-
-      {/* Categories */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm }}>
-        {tiles.map((t, i) => (
-          <Pressable
-            key={t.title}
-            accessibilityRole="button"
-            accessibilityLabel={t.title}
-            onPress={() => router.push(t.href)}
-            style={({ pressed }) => ({
-              flexBasis: '47%',
-              flexGrow: 1,
-              height: 104,
-              borderRadius: Radius.md,
-              backgroundColor: HERO_BG,
-              padding: 5,
-              opacity: pressed ? 0.85 : 1,
-              transform: [{ scale: pressed ? 0.98 : 1 }],
-            })}>
-            {/* A plaque: thin inset frame, numeral and its colour rule, then the name */}
-            <View style={{ flex: 1, borderWidth: 1, borderColor: FRAME, borderRadius: Radius.md - 3, paddingHorizontal: 12, paddingVertical: 10, justifyContent: 'space-between' }}>
-              <View style={{ gap: 5 }}>
-                <T style={{ fontFamily: Font.display, fontSize: 13, letterSpacing: 2, color: HERO_MUTED }}>{roman(i + 1)}</T>
-                <View style={{ width: 18, height: 2, borderRadius: 1, backgroundColor: t.accent }} />
-              </View>
-              <View>
-                <T style={{ fontFamily: Font.display, fontSize: 19, letterSpacing: 1, color: HERO_FG }}>{t.title}</T>
-                <T numberOfLines={1} style={{ fontFamily: Font.medium, fontSize: 12, color: HERO_MUTED }}>
-                  {t.sub}
+      <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? gap : Space.md }}>
+        <View style={{ width: wide ? leftWidth : undefined, gap: Space.md }}>
+          {/* Hero: today's work — tap the card for Workout Info */}
+          {workout ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Workout info for ${workout.name}`}
+              onPress={() => setPreview(true)}
+              style={({ pressed }) => ({ backgroundColor: HERO_BG, borderRadius: Radius.lg, padding: Space.lg, gap: Space.md, opacity: pressed ? 0.95 : 1 })}>
+              <View style={{ gap: 4 }}>
+                <T variant="label" color={HERO_MUTED}>
+                  {doneToday ? 'Done today' : 'Today’s work'}
+                </T>
+                <T style={{ fontFamily: Font.display, fontSize: 32, lineHeight: 40, letterSpacing: 1.5, color: HERO_FG }}>{workout.name}</T>
+                <T style={{ fontFamily: Font.medium, fontSize: 14, color: HERO_MUTED }}>
+                  {DAY_LABEL[day]}{workout.style ? ` · ${STYLE_NAME[workout.style]}` : ''} · {Math.round(workout.totalSec / 60)} min · tap for info
                 </T>
               </View>
+              <HeroButton title={doneToday ? 'Train again →' : 'Start →'} filled onPress={setUp} />
+            </Pressable>
+          ) : (
+            <View style={{ backgroundColor: HERO_BG, borderRadius: Radius.lg, padding: Space.lg, gap: 6 }}>
+              <T variant="label" color={HERO_MUTED}>
+                Today
+              </T>
+              <T style={{ fontFamily: Font.display, fontSize: 32, color: HERO_FG }}>Rest</T>
+              <T style={{ fontFamily: Font.body, fontSize: 15, lineHeight: 22, color: HERO_MUTED }}>Your streak is safe. Want to move anyway? Pick Quick or Workouts.</T>
             </View>
-          </Pressable>
-        ))}
-      </View>
+          )}
 
-      <Pressable accessibilityRole="button" onPress={() => router.push('/why')} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: Space.sm }}>
-        <T style={{ fontFamily: Font.display, fontSize: 15, letterSpacing: 1.5, color: p.textMuted }}>Why Diomedes ›</T>
-      </Pressable>
+          <TomorrowRow date={tomorrow} onPress={() => openDay(tomorrow)} />
+
+          <WeekStrip today={today} onDay={openDay} />
+        </View>
+
+        <View style={{ flex: wide ? 1 : undefined, gap: Space.md }}>
+          {/* Categories */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm }}>
+            {tiles.map((t, i) => (
+              <Pressable
+                key={t.title}
+                accessibilityRole="button"
+                accessibilityLabel={t.title}
+                onPress={() => router.push(t.href)}
+                style={({ pressed }) => ({
+                  flexBasis: '47%',
+                  flexGrow: 1,
+                  height: 104,
+                  borderRadius: Radius.md,
+                  backgroundColor: HERO_BG,
+                  padding: 5,
+                  opacity: pressed ? 0.85 : 1,
+                  transform: [{ scale: pressed ? 0.98 : 1 }],
+                })}>
+                {/* A plaque: thin inset frame, numeral and its colour rule, then the name */}
+                <View style={{ flex: 1, borderWidth: 1, borderColor: FRAME, borderRadius: Radius.md - 3, paddingHorizontal: 12, paddingVertical: 10, justifyContent: 'space-between' }}>
+                  <View style={{ gap: 5 }}>
+                    <T style={{ fontFamily: Font.display, fontSize: 13, letterSpacing: 2, color: HERO_MUTED }}>{roman(i + 1)}</T>
+                    <View style={{ width: 18, height: 2, borderRadius: 1, backgroundColor: t.accent }} />
+                  </View>
+                  <View>
+                    <T style={{ fontFamily: Font.display, fontSize: 19, letterSpacing: 1, color: HERO_FG }}>{t.title}</T>
+                    <T numberOfLines={1} style={{ fontFamily: Font.medium, fontSize: 12, color: HERO_MUTED }}>
+                      {t.sub}
+                    </T>
+                  </View>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+
+          <Pressable accessibilityRole="button" onPress={() => router.push('/why')} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: Space.sm }}>
+            <T style={{ fontFamily: Font.display, fontSize: 15, letterSpacing: 1.5, color: p.textMuted }}>Why Diomedes ›</T>
+          </Pressable>
+        </View>
+      </View>
 
       {workout && (
         <PreviewSheet

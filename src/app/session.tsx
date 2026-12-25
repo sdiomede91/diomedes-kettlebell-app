@@ -46,8 +46,12 @@ import {
 } from "@/engine/volume";
 import type { WeightUnit } from "@/data/bells";
 import { useCues } from "@/lib/cues";
+import { usePanes } from "@/lib/use-panes";
 import { useActive, useStore } from "@/store";
 import { Font, Space, usePalette } from "@/theme";
+
+/** The "+1 round" pill and the space above it. */
+const ROUND_BUTTON_H = 64;
 
 function fmt(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -78,6 +82,8 @@ function Player() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const { wide, gap, leftWidth } = usePanes();
+  const [ringRoom, setRingRoom] = useState(Infinity);
   const workout = useActive((s) => s.workout)!;
   const finish = useActive((s) => s.finish);
   const settings = useStore((s) => s.settings);
@@ -276,7 +282,6 @@ function Player() {
   const upNext = upNextIdx >= 0 ? phases[upNextIdx] : undefined;
   const ringColor =
     phase.kind === "work" ? p.work : phase.kind === "rest" ? p.rest : p.accent;
-  const ringSize = Math.min(width - Space.xl * 2, height * 0.3, 280);
 
   const kindLabel = gate
     ? "Resting"
@@ -291,57 +296,20 @@ function Player() {
     workout.blocks[phase.blockIndex]?.format === "AMRAP" &&
     phase.kind === "work";
   const bi = phase.blockIndex;
+  // The ring takes the room that's left, so it never pushes into what's around it
+  // on a short screen (an iPhone Duo, folded or open sideways).
+  const ringSize = Math.max(
+    120,
+    Math.min(
+      (wide ? leftWidth : width - insets.left - insets.right) - Space.xl * 2,
+      height * (wide ? 0.55 : 0.3),
+      wide ? 340 : 280,
+      ringRoom - (amrap ? ROUND_BUTTON_H : 0),
+    ),
+  );
 
-  return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: p.bg,
-        paddingTop: insets.top + Space.sm,
-        paddingBottom: insets.bottom + Space.md,
-      }}
-    >
-      <View
-        style={{
-          flex: 1,
-          paddingHorizontal: Space.md,
-          gap: Space.md,
-          maxWidth: 640,
-          width: "100%",
-          alignSelf: "center",
-        }}
-      >
-        {/* Top bar */}
-        <Row style={{ justifyContent: "space-between" }}>
-          <Pressable
-            accessibilityLabel="End session"
-            onPress={doPause}
-            hitSlop={12}
-          >
-            <CloseIcon color={p.text} />
-          </Pressable>
-          <View style={{ alignItems: "center" }}>
-            <T variant="label">{phase.blockTitle}</T>
-            <T variant="small">
-              {phase.label}
-              {phase.rpe ? ` · RPE ${phase.rpe}` : ""}
-            </T>
-          </View>
-          <T variant="small" style={{ minWidth: 44, textAlign: "right" }}>
-            {fmt((total - elapsedTotal) * 1000)}
-          </T>
-        </Row>
-        <View style={{ height: 3, backgroundColor: p.border, borderRadius: 2 }}>
-          <View
-            style={{
-              height: 3,
-              width: `${(elapsedTotal / total) * 100}%`,
-              backgroundColor: p.accent,
-              borderRadius: 2,
-            }}
-          />
-        </View>
-
+  const movement = (
+    <>
         {/* Movement */}
         {/* Only show the film once a real video exists for this movement. */}
         {!gate && showId && videoFor(showId) ? (
@@ -368,7 +336,20 @@ function Player() {
             {phase.exerciseIds.map((id, i) => {
               const e = amrapEff(bi, i);
               return (
-                <View key={id} style={{ gap: 4, paddingVertical: 4 }}>
+                <View
+                  key={id}
+                  style={{
+                    gap: 4,
+                    paddingVertical: 4,
+                    // Short screen: name and pills share a line, leaving room for the ring.
+                    ...(height < 720 && {
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }),
+                  }}
+                >
                   <T variant="heading">{getExercise(id)?.name ?? id}</T>
                   <Row gap={Space.sm}>
                     <EditPill
@@ -433,9 +414,14 @@ function Player() {
             ) : null}
           </View>
         )}
+    </>
+  );
 
+  const countdown = (
+    <>
         {/* Countdown */}
         <View
+          onLayout={(e) => setRingRoom(e.nativeEvent.layout.height)}
           style={{ alignItems: "center", flex: 1, justifyContent: "center" }}
         >
           <TimerRing size={ringSize} progress={progress} color={ringColor}>
@@ -478,7 +464,11 @@ function Player() {
             </Pressable>
           ) : null}
         </View>
+    </>
+  );
 
+  const footer = (
+    <>
         {upNext && !gate && (
           <T variant="muted" style={{ textAlign: "center" }}>
             Next: {getExercise(upNext.exerciseIds[0])?.name}
@@ -582,6 +572,76 @@ function Player() {
             </RoundButton>
           </Row>
         )}
+    </>
+  );
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: p.bg,
+        paddingTop: insets.top + Space.sm,
+        paddingBottom: insets.bottom + Space.md,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+      }}
+    >
+      <View
+        style={{
+          flex: 1,
+          paddingHorizontal: Space.md,
+          gap: Space.md,
+          maxWidth: wide ? undefined : 640,
+          width: "100%",
+          alignSelf: "center",
+        }}
+      >
+        {/* Top bar */}
+        <Row style={{ justifyContent: "space-between" }}>
+          <Pressable
+            accessibilityLabel="End session"
+            onPress={doPause}
+            hitSlop={12}
+          >
+            <CloseIcon color={p.text} />
+          </Pressable>
+          <View style={{ alignItems: "center" }}>
+            <T variant="label">{phase.blockTitle}</T>
+            <T variant="small">
+              {phase.label}
+              {phase.rpe ? ` · RPE ${phase.rpe}` : ""}
+            </T>
+          </View>
+          <T variant="small" style={{ minWidth: 44, textAlign: "right" }}>
+            {fmt((total - elapsedTotal) * 1000)}
+          </T>
+        </Row>
+        <View style={{ height: 3, backgroundColor: p.border, borderRadius: 2 }}>
+          <View
+            style={{
+              height: 3,
+              width: `${(elapsedTotal / total) * 100}%`,
+              backgroundColor: p.accent,
+              borderRadius: 2,
+            }}
+          />
+        </View>
+
+        {wide ? (
+          <View style={{ flex: 1, flexDirection: "row", gap }}>
+            <View style={{ width: leftWidth }}>{countdown}</View>
+            <View style={{ flex: 1, justifyContent: "center", gap: Space.lg }}>
+              {movement}
+              {footer}
+            </View>
+          </View>
+        ) : (
+          <>
+            {movement}
+            {countdown}
+            {footer}
+          </>
+        )}
       </View>
 
       {editing ? (
@@ -634,7 +694,8 @@ function Player() {
             backgroundColor: p.bg,
             paddingTop: insets.top + Space.xl,
             paddingBottom: insets.bottom + Space.lg,
-            paddingHorizontal: Space.lg,
+            paddingLeft: insets.left + Space.lg,
+            paddingRight: insets.right + Space.lg,
             justifyContent: "space-between",
           }}
         >
@@ -943,7 +1004,7 @@ function RoundButton({
 function Words({ line, big }: { line: Motivation; big?: boolean }) {
   const p = usePalette();
   return (
-    <View style={{ alignItems: "center", gap: 4, paddingHorizontal: Space.md }}>
+    <View style={{ alignItems: "center", alignSelf: "center", gap: 4, maxWidth: 480, paddingHorizontal: Space.md }}>
       <T
         numberOfLines={big ? 5 : 3}
         style={{
