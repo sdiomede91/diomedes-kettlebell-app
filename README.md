@@ -9,7 +9,8 @@ Diomedes carried the Greek army while Achilles sulked, wounded two gods, and sai
 - **Today:** a weekly rotation (Upper / Lower / Full / Mobility / Rest) picks the day's session. **Flex** switches today to a different focus without changing the rotation.
 - **Generated sessions:** warm-up → EMOM strength → interval conditioning → AMRAP finisher → cool-down, sized to 20, 30 or 45 minutes. The same day always gives the same workout; **Reshuffle** gives a new one.
 - **Session player:** countdown ring, movement video, next-up line, and 3-2-1 beeps, phase gong and haptics. A "switch sides" cue sounds halfway through single-arm intervals. The screen stays awake, and the timer stays correct if you lock the phone.
-- **Catalog:** 39 kettlebell movements with cues, common mistakes, tags and a video slot for each.
+- **Low ceiling:** one switch (workout screen or Settings) for training where you can't go overhead. Presses go kneeling, thrusters become squats, snatches become high pulls. The swaps are in `src/engine/ceiling.ts`.
+- **Catalog:** kettlebell movements with cues, common mistakes, tags and a video slot for each.
 - **Log:** a private streak (scheduled rest days don't break it), a month calendar, session history, and the last and best bell for each movement.
 - **Settings:** rotation editor, session length, movement level cap, your bells (kg/lb), sound and haptics, a daily reminder showing the creed, and JSON export/import.
 - **No account, no cloud, no feed.** Everything stays on the device.

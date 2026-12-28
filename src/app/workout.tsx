@@ -209,6 +209,8 @@ function Header({
   onReset: () => void;
 }) {
   const p = usePalette();
+  const lowCeiling = useStore((s) => !!s.settings.lowCeiling);
+  const update = useStore((s) => s.updateSettings);
   return (
     <View style={{ gap: Space.sm, paddingBottom: Space.md, borderBottomWidth: 1, borderBottomColor: p.border }}>
       <T variant="display" style={{ fontSize: 34, lineHeight: 42 }}>
@@ -232,18 +234,29 @@ function Header({
           </IconBtn>
         </Row>
       </Row>
-      {workout.style ? (
+      <Row gap={Space.sm} style={{ flexWrap: 'wrap' }}>
+        {workout.style ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Style: ${STYLE_NAME[workout.style]}. Change style`}
+            disabled={!onStyle}
+            onPress={onStyle}
+            hitSlop={8}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: p.border, opacity: pressed ? 0.6 : 1 })}>
+            <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.text }}>{STYLE_NAME[workout.style]}</T>
+            {onStyle ? <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.accent }}>· change</T> : null}
+          </Pressable>
+        ) : null}
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Style: ${STYLE_NAME[workout.style]}. Change style`}
-          disabled={!onStyle}
-          onPress={onStyle}
+          accessibilityRole="switch"
+          accessibilityLabel="Low ceiling: no standing overhead movements"
+          accessibilityState={{ checked: lowCeiling }}
+          onPress={() => update({ lowCeiling: !lowCeiling })}
           hitSlop={8}
-          style={({ pressed }) => ({ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: p.border, opacity: pressed ? 0.6 : 1 })}>
-          <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.text }}>{STYLE_NAME[workout.style]}</T>
-          {onStyle ? <T style={{ fontFamily: Font.semibold, fontSize: 13, color: p.accent }}>· change</T> : null}
+          style={({ pressed }) => ({ paddingVertical: 5, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: lowCeiling ? p.text : p.border, backgroundColor: lowCeiling ? p.text : 'transparent', opacity: pressed ? 0.6 : 1 })}>
+          <T style={{ fontFamily: Font.semibold, fontSize: 13, color: lowCeiling ? p.bg : p.text }}>Low ceiling · {lowCeiling ? 'on' : 'off'}</T>
         </Pressable>
-      ) : null}
+      </Row>
     </View>
   );
 }
@@ -432,6 +445,13 @@ function SectionCard({
                         </T>
                       </Pressable>
                     </Row>
+                  ) : e.insteadOf ? (
+                    <T variant="small">in place of {getExercise(e.insteadOf)?.name}</T>
+                  ) : null}
+                  {settings.lowCeiling && ex.overhead ? (
+                    <T variant="small" color={p.accent}>
+                      goes overhead
+                    </T>
                   ) : null}
                 </View>
                 <Pressable

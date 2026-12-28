@@ -18,6 +18,8 @@ export type BlockExercise = {
   reps?: string;
   /** Load chosen on the setup screen (set by applyConfig). */
   load?: Load;
+  /** The overhead movement this one stands in for when Low ceiling is on. */
+  insteadOf?: string;
 };
 
 export type Block = {

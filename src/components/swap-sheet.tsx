@@ -180,6 +180,7 @@ export function SwapSheet({
                       {PATTERN_LABEL[e.pattern]}
                       {e.bodyweight ? ' · bodyweight' : ''}
                       {e.unilateral ? ' · per side' : ''}
+                      {e.overhead ? ' · overhead' : ''}
                       {e.id === original.id ? ' · original' : ''}
                     </T>
                   </View>

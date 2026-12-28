@@ -143,6 +143,13 @@ export default function Settings() {
             <Chip key={l} label={l[0].toUpperCase() + l.slice(1)} selected={settings.maxLevel === l} onPress={() => update({ maxLevel: l })} />
           ))}
         </Row>
+        <Divider />
+        <ToggleRow
+          label="Low ceiling"
+          sub="No room to go overhead. Presses go kneeling, thrusters become squats, snatches become high pulls. You can also flip it on the workout screen."
+          value={!!settings.lowCeiling}
+          onChange={(v) => update({ lowCeiling: v })}
+        />
       </Card>
 
       <Card>

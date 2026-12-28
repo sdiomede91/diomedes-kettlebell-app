@@ -52,6 +52,8 @@ export type Settings = {
   words?: boolean;
   /** Styles the daily workout rotates through. Missing or empty means all. */
   styles?: WorkoutStyle[];
+  /** Training under a low ceiling: standing overhead movements are traded out. Missing means off. */
+  lowCeiling?: boolean;
   reminder: { enabled: boolean; hour: number; minute: number };
 };
 

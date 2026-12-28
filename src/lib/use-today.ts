@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { applyLowCeiling } from '@/engine/ceiling';
 import { resolveConfig, type WorkoutConfig } from '@/engine/config';
 import { todayKey } from '@/engine/date';
 import { FINISHER_BY_DATE } from '@/data/finishers';
@@ -96,8 +97,10 @@ export function useWorkout(kind: WorkoutKind = 'today', date?: string): WorkoutS
       : day === 'rest'
         ? null
         : generateWorkout({ dateKey: today, dayType: day, minutes, maxLevel: settings.maxLevel, shuffle, style });
-    return base ? applyFinisher(base, finisherChoice) : null;
-  }, [prog, quick, day, today, minutes, settings.maxLevel, shuffle, finisherChoice, style]);
+    if (!base) return null;
+    const full = applyFinisher(base, finisherChoice);
+    return settings.lowCeiling ? applyLowCeiling(full) : full;
+  }, [prog, quick, day, today, minutes, settings.maxLevel, shuffle, finisherChoice, style, settings.lowCeiling]);
 
   const stored = workout ? configs[workout.id]?.slots : undefined;
   const config = useMemo(
